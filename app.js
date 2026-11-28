@@ -1966,7 +1966,7 @@ function billDue(b){if(!b.due)return '';const d=daysTo(b.due);return d<0?'seit '
 function billRow(b,compact){const late=b.due&&daysTo(b.due)<0&&b.status==='open';
   return '<div class="bill'+(b.status!=='open'?' done':'')+(late?' late':'')+'"><div class="bhead"><span class="bic">'+ICON.bill+'</span><span class="bt2"><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(billWhereText(b)?'<i class="bwhere">'+esc(billWhereText(b))+'</i>':'')+(b.status==='paid'?'Bezahlt am '+dfmt(b.paidDate||todayISO()):b.status==='ignored'?'Keine Rechnung':(b.due?esc(billDue(b))+' · '+dfmt(b.due):'Eingegangen am '+dfmt(b.recv)))+'</small></span><span class="num'+(b.status==='open'?'':' muted')+'">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>'
     +(compact?'':'<div class="bmeta">'+(b.subject?'<small>'+esc(b.subject)+'</small>':'')+(b.iban?'<small>IBAN '+esc(b.iban)+(b.ref?' · '+esc(b.ref):'')+'</small>':'')+(!b.hasCode&&b.status==='open'?'<small class="neg">'+(b.noDetector?'Dieses Gerät kann Barcodes nicht lesen.':'Kein Barcode gefunden.')+'</small>':'')+'</div>')
-    +(b.status==='open'?'<div class="form bact">'+(isDebit(b)?'<span class="hint" style="margin:0">Wird per Lastschrift abgebucht'+(debitAcc(b)?' ('+esc(debitAcc(b))+')':'')+', die App hakt sie dann selbst ab.</span>':'<button class="primary" data-act="billPay" data-id="'+b.id+'">'+ICON.pay+' In mojaRBA bezahlen</button>')+(compact?'':'<button data-act="billCode" data-id="'+b.id+'">Barcode speichern</button><button data-act="billView" data-id="'+b.id+'">Rechnung ansehen</button><button data-act="billMore" data-id="'+b.id+'">…</button>')+'</div>':'')+'</div>'}
+    +(b.status==='open'?'<div class="form bact">'+(isDebit(b)?'<span class="hint" style="margin:0">Wird per Lastschrift abgebucht'+(debitAcc(b)?' ('+esc(debitAcc(b))+')':'')+', die App hakt sie dann selbst ab.</span>':'<button data-act="billPaid" data-id="'+b.id+'">Schon bezahlt</button><button data-act="billNo" data-id="'+b.id+'">Keine Rechnung</button>')+(compact?'':'<button data-act="billCode" data-id="'+b.id+'">Barcode speichern</button><button data-act="billView" data-id="'+b.id+'">Rechnung ansehen</button><button data-act="billMore" data-id="'+b.id+'">…</button>')+'</div>':'')+'</div>'}
 function billCard(){if(!mailOn())return '';const L=billOpen();if(!L.length)return '';
   return '<section class="card accent ab"><div class="h2row"><h3><span class="hic">'+ICON.bill+'</span>Rechnungen · '+L.length+' offen</h3><a class="lnk" href="#mehr/bills">Alle ›</a></div>'+L.slice(0,2).map(b=>billRow(b,true)).join('')+'</section>'}
 function billPage(){if(!SRV)return '<p class="hint">Für Rechnungen aus Gmail brauchst du ein Konto in der App.</p>';
@@ -2099,7 +2099,7 @@ function billMoreDlg(id){const b=bills().find(x=>x.id===id);if(!b)return;
     +'<div class="mact"><button data-act="billPaid" data-id="'+id+'">Schon bezahlt</button><button data-act="billIgnore" data-id="'+id+'">Keine Rechnung</button><button class="primary" data-act="billSave" data-id="'+id+'">Speichern</button></div>')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
   if(!/^(bill|mail|push|copyScript)/.test(a))return;const B=id?bills().find(x=>x.id===id):null;
-  if(a==='billPay')billPay(id);
+  if(a==='billNo'&&B){B.status='ignored';save();render();toast('Als „keine Rechnung“ markiert.')}
   else if(a==='billCode'&&B)billSaveCode(B).then(ok=>{if(ok)toast('Barcode gespeichert (Galerie, Album Download).')});
   else if(a==='billView')billView(id);
   else if(a==='billMore')billMoreDlg(id);
@@ -2851,7 +2851,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.22.3. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.22.4. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
