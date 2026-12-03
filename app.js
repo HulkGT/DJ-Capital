@@ -2677,7 +2677,7 @@ function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==
   const inBox=(B.length?'<h4 class="mgh">Aus Gmail</h4><div class="elist kvs">'+B.map(b=>'<div class="erow"><span><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(b.status==='paid'?'bezahlt':b.status==='open'?'offen':'erledigt')+' · eingegangen '+dfmt((b.recv||'').slice(0,10))+' · in Drive unter Q'+(Math.floor((+(b.recv||d0).slice(5,7)-1)/3)+1)+' › '+MONTHS[+(b.recv||d0).slice(5,7)-1]+'</small></span><span class="num">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>').join('')+'</div>':'')
     +(pay.length?'<h4 class="mgh">Bezahlt vom Firmenkonto</h4><div class="elist kvs">'+pay.map(t=>'<div class="erow"><span><b>'+esc(t.name||t.category||'Ausgabe')+'</b><small>'+dfmt(t.date)+(t.category?' · '+esc(t.category):'')+'</small></span><span class="num neg">'+eur(t.amount)+'</span></div>').join('')+'</div>':'');
   return '<div class="h2row"><h2>Firma</h2></div>'+qs
-    +'<section class="fsum"><button data-act="fList" data-v="inc"><span>'+(YR?'Umsatz '+y:'Einnahmen')+' ›</span><b class="num pos">'+eur(Math.round(inc))+'</b></button><button data-act="fList" data-v="out"><span>Ausgaben ›</span><b class="num neg">'+eur(Math.round(out))+'</b></button><button data-act="fList" data-v="res"><span>Ergebnis ›</span><b class="num">'+eur(Math.round(inc-out))+'</b></button></section>'
+    +'<section class="fsum"><button data-act="fList" data-v="inc"><span>'+(YR?'Umsatz '+y:'Einnahmen')+' ›</span><b class="num pos">'+eur(Math.round(inc))+'</b></button><button data-act="fList" data-v="out"><span>Ausgaben ›</span><b class="num neg">'+eur(Math.round(out))+'</b></button><button data-act="fList" data-v="res"><span>Ergebnis ›</span><b class="num">'+eur(Math.round(inc-out))+'</b></button></section>'+firmaTaxTiles(y)
     +(other?'<p class="hint">Außerdem auf dem Firmenkonto eingegangen: <b class="num">'+eur(Math.round(other))+'</b> (Erstattungen von Finanzamt und Stadt, Krankenkasse). Das ist kein Umsatz und zählt oben nicht mit.</p>':'')+(DUP.length?'<div class="tip"><b>'+DUP.length+' Umsätze sind wohl doppelt</b> (gleicher Betrag, gleiche Rechnung, aus Bankabruf und Kontoauszug). <button class="small primary" data-act="txDup">Ansehen und entfernen</button></div>':'')+'<section class="group"><h3 class="gt">Firmenkonto</h3>'+acc+'</section>'
     +'<section class="card"><div class="h2row"><h3>Ausgangsrechnungen '+PL+'</h3><small>'+(outInv?L.filter(isUms).length+' bezahlt':'')+'</small></div>'+(outInv?'<div class="elist kvs">'+outInv+'</div>':'<p class="hint">Keine Zahlungseingänge '+(YR?'in diesem Jahr':'in diesem Quartal')+(FA.length?'':' (kein Firmenkonto zugeordnet)')+'.</p>')+'<p class="hint">An deine Excel-Liste gehen nur Rechnungsnummer, Datum und Betrag, keine Kundennamen. Offene Rechnungen stehen in der Excel-Rechnungsliste.</p></section>'
     +'<section class="card"><div class="h2row"><h3>Eingangsrechnungen '+PL+'</h3></div>'+(inBox||'<p class="hint">Keine Eingangsrechnungen '+(YR?'in diesem Jahr':'in diesem Quartal')+'.</p>')+'</section>'
@@ -2841,7 +2841,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.22.6. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.23.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2859,3 +2859,59 @@ async function pushTest2(){toast('Test läuft …');try{let j=await bkApi('/push
   toast(j.sent?'Mitteilung ist unterwegs.':'Server hat das Handy gespeichert, aber der Versand klappt nicht. Schick mir einen Screenshot.')}
   catch(e){toast('Fehler bei „'+((e&&e.message)||e)+'“ – schick mir bitte einen Screenshot davon.',9000)}}
 setTimeout(()=>{if(window.Notification&&Notification.permission==='granted')pushResub(false).then(()=>{localStorage.removeItem('djc-remh');remSync(true)}).catch(()=>{})},4000);
+
+/* ===== 1.23.0: Firma – Steuer geschätzt, noch zurücklegen, Ergebnis nach Steuern (nur Denis, Einzelveranlagung) ===== */
+function estTarif(x){x=Math.floor(Math.max(0,x));if(x<=12348)return 0;if(x<=17799){const y=(x-12348)/1e4;return Math.floor((914.51*y+1400)*y)}
+  if(x<=69878){const z=(x-17799)/1e4;return Math.floor((173.10*z+2397)*z+1034.87)}if(x<=277825)return Math.floor(.42*x-11135.63);return Math.floor(.45*x-19470.38)}
+const GEW_HEBE=4.6;/* Frankfurt am Main, 460 % */
+function taxKind(t){const h=nrm((t.name||'')+' '+(t.purpose||''));
+  if(/umsatz ?steuer|\bust\b|ust[- ]?va|voranmeldung|\buva\b/.test(h))return 'ust';
+  if(/gewerbe ?steuer|\bgewst\b/.test(h))return 'gew';
+  if(/einkommen ?steuer|eink\.? ?st|\best\b|solidarit|kirchen ?steuer/.test(h))return 'est';
+  if(/finanzamt/.test(h))return 'fa';return ''}
+function taxYearOf(t){const m=String((t.purpose||'')+' '+(t.name||'')).match(/\b(20[2-3]\d)\b/);return m?+m[1]:+t.date.slice(0,4)}
+function firmaTax(y){const T=todayISO(),cy=+T.slice(0,4);
+  const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id));
+  const L=S.txs.filter(t=>ids.has(t.accountId)&&t.date.startsWith(String(y))&&t.type!=='ignore'&&t.type!=='loan');
+  const isUms=t=>t.amount>0&&(t.type==='open'?isFirmaInc(t):t.type==='income'&&t.category==='Firma');
+  const inc=L.filter(isUms).reduce((s,t)=>s+t.amount,0),out=L.filter(t=>t.amount<0);
+  const addBack=out.filter(t=>{const k=taxKind(t);return k==='est'||k==='gew'});const addSum=-addBack.reduce((s,t)=>s+t.amount,0);
+  const res=inc+out.reduce((s,t)=>s+t.amount,0),gew0=res+addSum;
+  let f=1,mon=12;if(y===cy){const d0=Date.parse(y+'-01-01'),d1=Date.parse(T),n=Math.round((d1-d0)/864e5)+1,days=(y%4===0?366:365);f=Math.min(1,Math.max(n/days,1/24));mon=Math.round(f*12*10)/10}
+  else if(y>cy)f=0;
+  const G=f?gew0/f:0;
+  const ge=Math.floor(Math.max(0,G-24500)/100)*100,mess=ge*.035,gew=Math.round(mess*GEW_HEBE);
+  const est0=estTarif(G),cred=Math.min(Math.round(mess*4),est0,gew),est=est0-cred;
+  const soli=est>20350?Math.round(Math.min(est*.055,(est-20350)*.119)):0;
+  const tax=est+gew+soli;
+  const paidL=S.txs.filter(t=>t.amount<0&&t.type!=='ignore'&&(taxKind(t)==='est'||taxKind(t)==='gew')&&taxYearOf(t)===y);
+  const paid=-paidL.reduce((s,t)=>s+t.amount,0);
+  const fa=out.filter(t=>taxKind(t)==='fa');
+  return {y,f,mon,inc,res,addBack,addSum,gew0,G,ge,mess,gew,est0,cred,est,soli,tax,paid,paidL,rest:tax-paid,net:G-tax,fa,proj:y===cy&&f<1}}
+function firmaTaxTiles(y){const X=firmaTax(y);if(!X.f)return '';
+  const r=X.rest;
+  return '<section class="fsum ftax"><button data-act="fTax"><span>Steuer '+y+' geschätzt ›</span><b class="num neg">'+eur(Math.round(X.tax))+'</b></button>'
+    +'<button data-act="fTax"><span>'+(r>=0?'Noch zurücklegen ›':'Erstattung erwartet ›')+'</span><b class="num '+(r>=0?'warn':'pos')+'">'+eur(Math.round(Math.abs(r)))+'</b></button>'
+    +'<button data-act="fTax"><span>Gewinn '+y+' nach Steuern ›</span><b class="num">'+eur(Math.round(X.net))+'</b></button></section>'
+    +'<p class="hint ftaxh">Diese drei Kacheln gelten fürs ganze Jahr '+y+(X.proj?', hochgerechnet aus '+String(X.mon).replace('.',',')+' Monaten':'')+'. Nur für dich gerechnet (Einzelveranlagung), Tarif 2026. Keine Steuerberatung.</p>'}
+function fTaxDlg(){const y=+fq().slice(0,4),X=firmaTax(y),R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
+  let h='<div class="mhead"><div><h3>Steuer '+y+'</h3><small>So rechnet die App</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><div class="elist kvs">'
+    +R('Ergebnis vom Firmenkonto',eur(Math.round(X.res)),'Umsatz minus Ausgaben bis heute')
+    +(X.addSum?R('+ Einkommen- und Gewerbesteuer',eur(Math.round(X.addSum)),'Diese Zahlungen mindern den Gewinn nicht','pos'):'')
+    +R('= Gewinn '+(X.proj?'bis heute':y),eur(Math.round(X.gew0)))
+    +(X.proj?R('Hochgerechnet aufs Jahr',eur(Math.round(X.G)),'aus '+String(X.mon).replace('.',',')+' von 12 Monaten'):'')
+    +'</div><h4 class="mgh">Steuer</h4><div class="elist kvs">'
+    +R('Einkommensteuer',eur(X.est0),'Tarif nach § 32a EStG, nur du')
+    +R('Gewerbesteuer',eur(X.gew),X.ge?'Gewinn über 24.500 € Freibetrag: '+eur(X.ge)+' × 3,5 % × 460 % (Frankfurt)':'Unter dem Freibetrag von 24.500 €')
+    +(X.cred?R('− Anrechnung Gewerbesteuer',eur(-X.cred),'wird von der Einkommensteuer abgezogen','pos'):'')
+    +(X.soli?R('Solidaritätszuschlag',eur(X.soli)):'')
+    +'<div class="erow" style="border-top:2px solid var(--line)"><span><b>= Steuer geschätzt</b></span><span class="num neg"><b>'+eur(Math.round(X.tax))+'</b></span></div>'
+    +R('− Schon gezahlt '+y,eur(-Math.round(X.paid)),X.paidL.length+' Vorauszahlungen an Finanzamt und Stadt','pos')
+    +'<div class="erow" style="border-top:2px solid var(--line)"><span><b>= '+(X.rest>=0?'Noch zurücklegen':'Erstattung erwartet')+'</b></span><span class="num"><b>'+eur(Math.round(Math.abs(X.rest)))+'</b></span></div>'
+    +R('Ergebnis nach Steuern',eur(Math.round(X.net)),'Gewinn '+(X.proj?'hochgerechnet ':'')+'minus geschätzte Steuer')
+    +'</div>'
+    +(X.paidL.length?'<h4 class="mgh">Als Steuer-Vorauszahlung erkannt</h4><div class="elist kvs">'+X.paidL.sort((a,b)=>b.date.localeCompare(a.date)).map(_row).join('')+'</div>':'')
+    +(X.fa.length?'<p class="hint">'+X.fa.length+' Zahlungen ans Finanzamt ohne erkennbare Steuerart zählen als Umsatzsteuer, also als normale Ausgabe.</p>':'')
+    +'<p class="hint">Krankenversicherung und Altersvorsorge vom Firmenkonto sind hier schon abgezogen. Für die Gewerbesteuer zählen sie eigentlich nicht, die Schätzung ist dann etwas zu niedrig. Kirchensteuer und Einkommen von Helena sind nicht eingerechnet.</p>';
+  modal(h+'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="fTax"]');if(b)fTaxDlg()});
