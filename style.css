@@ -578,3 +578,8 @@ details.rhelp>summary{list-style:none}details.rhelp>summary::-webkit-details-mar
 .ralert .chk{display:flex;gap:8px;align-items:flex-start}
 .hero[data-act="nettoDlg"]{cursor:pointer}
 .rempush ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
+
+/* 1.22.6 Maßnahmen in Arbeit */
+main .group>.list>.item.plan.wip,.item.plan.wip{box-shadow:inset 5px 0 0 var(--info);background:var(--info-bg);border-color:var(--info)}
+.item.plan.wip small{color:var(--info);font-weight:600}
+.gh .wip{color:var(--info);font-weight:700}
