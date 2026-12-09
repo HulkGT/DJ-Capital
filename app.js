@@ -121,7 +121,7 @@ function autoAssign(tx,S){
 function rentStatus(unit,ym,txs,today){
   if(unit.start&&ym<unit.start)return null;if(unit.end&&ym>unit.end)return null;
   const exp=unit.rent||0;if(exp<=0)return {exp:0,got:0,st:'none',missing:0};
-  const got=txs.filter(t=>t.type==='rent'&&t.unitId===unit.id&&(t.forMonth||monthOf(t.date))===ym).reduce((s,t)=>s+t.amount,0);
+  const got=txs.filter(t=>t.type==='rent'&&t.unitId===unit.id&&(t.forMonth||monthOf(t.date))===ym).reduce((s,t)=>s+t.amount-(+t.dep||0),0);
   const due=ym+'-'+pad(Math.min(Math.max(unit.dueDay||3,1),28));
   let st;
   if(exp>0&&got>=exp-0.005)st=got>exp+0.005?'over':'paid';
@@ -523,7 +523,7 @@ function autoAssign2(tx){
   if(tx.amount>0){
     let c=tx.iban?S.units.filter(u=>u.iban&&normIban(u.iban)===tx.iban):[];
     if(!c.length)c=S.units.filter(u=>u.rent>0&&unitMatches(u,hay));
-    const u=pickUnit(c,tx.amount);if(u){tx.type='rent';tx.unitId=u.id;tx.forMonth=monthOf(tx.date);return true}
+    const u=pickUnit(c,tx.amount);if(u){tx.type='rent';tx.unitId=u.id;tx.forMonth=monthOf(tx.date);if(DEP_RE.test(hay)&&u.rent>0&&tx.amount>u.rent+0.005)tx.dep=Math.round((tx.amount-u.rent)*100)/100;return true}
   }
   for(const r of S.rules){if(!r.keyword||!hay.includes(nrm(r.keyword)))continue;
     if(tx.amount<0&&S.cats.includes(r.category)){tx.type='expense';tx.category=r.category;tx.propertyId=r.propertyId||'';return true}
@@ -635,7 +635,7 @@ function vYear(){
 function assignSelect(t){
   const v=t.type==='rent'?'rent:'+t.unitId:t.type==='expense'&&t.creditId&&creditOf(t.creditId)?'cr:'+t.creditId:t.type==='expense'?'exp:'+t.category:t.type==='income'?'inc:'+t.category:t.type;
   const og=(lab,arr,pre)=>'<optgroup label="'+lab+'">'+arr.map(c=>'<option value="'+pre+esc(c)+'"'+sel(v===pre+c)+'>'+esc(c)+'</option>').join('')+'</optgroup>';
-  const rent=!immoOn()&&t.type!=='rent'?'':'<optgroup label="Miete von">'+S.units.filter(u=>u.rent>0).map(u=>'<option value="rent:'+u.id+'"'+sel(v==='rent:'+u.id)+'>'+esc(unitLabel(u))+'</option>').join('')+'</optgroup>';
+  const rent=!immoOn()&&t.type!=='rent'?'':'<optgroup label="Miete von">'+S.units.filter(u=>u.rent>0).map(u=>'<option value="rent:'+u.id+'"'+sel(v==='rent:'+u.id&&!(+t.dep))+'>'+esc(unitLabel(u))+'</option>').join('')+'</optgroup>'+(t.amount>0?'<optgroup label="Miete + Kaution von">'+S.units.filter(u=>u.rent>0).map(u=>'<option value="rentdep:'+u.id+'"'+sel(v==='rent:'+u.id&&+t.dep>0)+'>'+esc(unitLabel(u))+(t.amount>u.rent?' ('+eur(u.rent)+' Miete + '+eur(Math.round((t.amount-u.rent)*100)/100)+' Kaution)':'')+'</option>').join('')+'</optgroup>':'');
   const cats=S.cats.slice();if(t.type==='expense'&&t.category&&!cats.includes(t.category))cats.push(t.category);
   const ic=S.icats.slice();if(t.type==='income'&&t.category&&!ic.includes(t.category))ic.push(t.category);
   return '<select data-tx="'+t.id+'" data-f="assign" aria-label="Zuordnung"><option value="open"'+sel(v==='open')+'>Nicht zugeordnet</option>'+(t.amount>0?rent+og('Einnahme',ic,'inc:')+og('Ausgabe (Rückbuchung)',cats,'exp:'):og('Ausgabe',cats,'exp:')+(creditOn()&&(S.credits||[]).length?'<optgroup label="Kreditrate">'+S.credits.map(c=>'<option value="cr:'+c.id+'"'+sel(v==='cr:'+c.id)+'>'+esc(c.name)+'</option>').join('')+'</optgroup>':'')+og('Einnahme',ic,'inc:')+rent)+'<option value="loan"'+sel(v==='loan')+'>Geld verliehen / zurückbekommen</option><option value="ignore"'+sel(v==='ignore')+'>Umbuchung / ignorieren</option></select>';
@@ -643,7 +643,7 @@ function assignSelect(t){
 function txCard(t){
   const extra=t.type==='expense'&&(immoOn()||t.propertyId)?'<select data-tx="'+t.id+'" data-f="propertyId" aria-label="Wofür"><option value="">Privat</option>'+S.props.map(p=>'<option value="'+p.id+'"'+sel(p.id===t.propertyId)+'>Immobilie: '+esc(p.name)+'</option>').join('')+'</select>':'';
   const acc=accOf(t.accountId);
-  return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+'</small></div><div class="txa">'+assignSelect(t)+extra+'</div></div>';
+  return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+(t.type==='rent'&&+t.dep?' · <b>davon Kaution '+eur(t.dep)+'</b>':'')+'</small></div><div class="txa">'+assignSelect(t)+extra+'</div></div>';
 }
 function filtered(){const q=nrm(ui.q);return S.txs.filter(t=>(ui.filter==='all'||t.type===ui.filter||(ui.filter==='income'&&t.type==='rent'))&&(!q||nrm(t.name+' '+t.purpose+' '+t.amount+' '+(t.category||'')).includes(q))).sort((a,b)=>b.date.localeCompare(a.date))}
 function txList(){const all=filtered(),l=all.slice(0,ui.limit);if(!all.length)return '<div class="empty">'+(ui.filter==='open'?'Alles zugeordnet.':'Keine Umsätze gefunden.')+'</div>';return l.map(txCard).join('')+(all.length>l.length?'<button class="more" data-act="showMore">Mehr anzeigen ('+(all.length-l.length)+')</button>':'')}
@@ -665,7 +665,7 @@ function vImmo(){
   const order={late:0,partial:1,pending:2,over:3,paid:4};rows.sort((a,b)=>order[a.s.st]-order[b.s.st]);
   const others=S.units.filter(u=>!rows.some(r=>r.u.id===u.id));
   const y=String(ui.year),ex=S.txs.filter(t=>t.type==='expense'&&t.date.startsWith(y));
-  const objs=S.props.map(p=>{const inc=S.txs.filter(t=>t.type==='rent'&&(t.forMonth||t.date).startsWith(y)&&(unitOf(t.unitId)||{}).propertyId===p.id).reduce((a,t)=>a+t.amount,0);const out=-ex.filter(t=>t.propertyId===p.id).reduce((a,t)=>a+t.amount,0);return {p,inc,out}});
+  const objs=S.props.map(p=>{const inc=S.txs.filter(t=>t.type==='rent'&&(t.forMonth||t.date).startsWith(y)&&(unitOf(t.unitId)||{}).propertyId===p.id).reduce((a,t)=>a+t.amount-(+t.dep||0),0);const out=-ex.filter(t=>t.propertyId===p.id).reduce((a,t)=>a+t.amount,0);return {p,inc,out}});
   return '<div class="h2row"><h2>Immobilien</h2><button class="primary" data-act="addUnit">+ Einheit</button></div>'+immoSeg()+monthBar()
   +'<section class="hero" data-act="nettoDlg" role="button" tabindex="0" aria-label="Brutto und Netto der Mieten anzeigen"><div class="hl">Miete eingegangen <small class="hint" style="margin:0">· tippen für Netto ›</small></div><div class="hv num">'+eur(got)+' <span>von '+eur(exp)+'</span></div><div class="meter"><i style="width:'+pct+'%"></i></div><div class="hsub">'+(miss>0.005?'<span class="neg">Noch offen: '+eur(miss)+'</span>':(exp?'<span class="pos">Alle Mieten sind da</span>':'Keine Miete fällig'))+'</div></section>'
   +'<div class="list" data-sort="units">'+rows.map(r=>'<button class="item" data-act="unit" data-id="'+r.u.id+'"><span class="it"><strong>'+esc(unitLabel(r.u))+'</strong><small>'+esc(r.u.tenant||'–')+'</small></span><span class="ir"><span class="num">'+eur(r.s.got)+' / '+eur(r.s.exp)+'</span>'+pill(r.s.st)+'</span></button>').join('')
@@ -1235,7 +1235,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-lang'){setL
   if(t.dataset.cl){const u=unitOf(t.dataset.id),k=t.dataset.k;if(!u.cl||u.cl.kind!==k)u.cl={kind:k,started:todayISO(),done:{}};if(t.checked)u.cl.done[t.dataset.cl]=todayISO();else delete u.cl.done[t.dataset.cl];save();clDlg(u.id,k);return}
   if(t.dataset.imp){const k=t.dataset.imp;if(k==='name')imp.map.names=[...document.querySelectorAll('[data-imp=name]')].filter(x=>x.checked).map(x=>+x.value);else imp.map[k]=+t.value;$('#imppv').innerHTML=impPreview();return}
   if(t.dataset.tx){const tx=S.txs.find(x=>x.id===t.dataset.tx);if(!tx)return;
-    if(t.dataset.f==='assign'){const v=t.value;tx.unitId='';tx.forMonth='';tx.creditId='';if(!v.startsWith('exp:'))tx.propertyId='';tx.category='';
+    if(t.dataset.f==='assign'){let v=t.value;tx.unitId='';tx.forMonth='';tx.creditId='';delete tx.dep;if(v.startsWith('rentdep:')){const u=unitOf(v.slice(8));v='rent:'+v.slice(8);if(u&&tx.amount>u.rent+0.005)tx.dep=Math.round((tx.amount-u.rent)*100)/100;else{toast('Der Betrag ist nicht höher als die Miete, also keine Kaution enthalten.')}}if(!v.startsWith('exp:'))tx.propertyId='';tx.category='';
       if(v.startsWith('cr:')){const c=creditOf(v.slice(3));tx.type='expense';tx.category='Kredit & Zinsen';tx.creditId=c?c.id:'';tx.propertyId=(c&&c.propertyId)||''}else
       if(v.startsWith('rent:')){tx.type='rent';tx.unitId=v.slice(5);tx.forMonth=monthOf(tx.date);dedupeExcel(tx)}else if(v.startsWith('exp:')){tx.type='expense';tx.category=v.slice(4)}else if(v.startsWith('inc:')){tx.type='income';tx.category=v.slice(4)}else{tx.type=v;if(v==='loan'&&!tx.person)tx.person=(tx.name||'').replace(/^PayPal: /,'')}
       const more=learnFrom(tx);if(more)toast('Gemerkt. '+more+(more===1?' weiterer offener Umsatz':' weitere offene Umsätze')+' von diesem Empfänger wurde'+(more===1?'':'n')+' gleich mit zugeordnet.');
@@ -2847,7 +2847,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.2. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.3. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2981,3 +2981,8 @@ async function billSplitOld(){if(!loggedIn()||!mailOn()||!bk().ek)return;const L
 {const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig1252){S.settings.mig1252=1;let ch=0;
   S.txs.forEach(t=>{if(t.type==='income'&&t.category==='Kaution'&&t.unitId&&unitOf(t.unitId)&&RENT_RE.test(nrm((t.name||'')+' '+(t.purpose||'')))){t.type='rent';t.category='';t.forMonth=monthOf(t.date);ch++}});
   save();if(ch)setTimeout(()=>toast(ch===1?'1 Mietzahlung wurde wieder als Miete erkannt.':ch+' Mietzahlungen wurden wieder als Miete erkannt.'),900)}}catch(e){}return _r.apply(this,arguments)}}
+
+/* 1.25.3: Miete + Kaution in einer Überweisung aufteilen */
+{const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig1253){S.settings.mig1253=1;let ch=0;
+  S.txs.forEach(t=>{const u=t.type==='rent'&&unitOf(t.unitId);if(u&&!(+t.dep)&&u.rent>0&&t.amount>u.rent+0.005&&DEP_RE.test(nrm((t.name||'')+' '+(t.purpose||'')))){t.dep=Math.round((t.amount-u.rent)*100)/100;ch++}});
+  save();if(ch)setTimeout(()=>toast(ch===1?'1 Zahlung als Miete + Kaution aufgeteilt.':ch+' Zahlungen als Miete + Kaution aufgeteilt.'),1200)}}catch(e){}return _r.apply(this,arguments)}}
