@@ -1526,8 +1526,8 @@ function bkSchedInfo(){if(!loggedIn()||!acct.bank||!bk().conns.length)return '';
   const errs=b.conns.filter(c=>c.lastErr&&c.err!=='expired');
   return '<section class="group"><h3>Automatischer Abruf</h3>'+(bkSched.active?'<p class="hint">Die Umsätze werden täglich um '+(bkSched.hours||[]).map(h=>h+':00').join(', ')+' Uhr abgerufen und verschlüsselt für dich bereitgelegt. Nächster Abruf: '+bkNextRun()+'.</p>'
     :bkSched.ok===false?'<p class="hint">Der Server unterstützt den automatischen Abruf noch nicht. Bis dahin ruft die App beim Öffnen ab.</p>':'<p class="hint">Wird eingerichtet …</p>')
-    +errs.map(c=>'<p class="hint neg">'+esc(c.aspsp.name)+': Beim letzten Abruf kam ein Fehler von der Bank ('+esc(c.lastErr)+'). Meist ist das vorübergehend.</p>').join('')
-    +'</section>'}
+    +errs.map(c=>'<p class="hint neg">'+esc(c.aspsp.name)+': '+(c.lastErr==='NETWORK'?'Beim letzten Abruf brach die Verbindung zum Server ab.':'Beim letzten Abruf kam ein Fehler von der Bank ('+esc(c.lastErr)+'). Meist ist das vorübergehend.')+'</p>').join('')
+    +(bkSched.active?'<button class="small" data-act="bkRun">Jetzt abrufen</button>':'')+'</section>'}
 function bkFuzzy(accId,amount,date,used,pred){const d0=Date.parse(date);
   return S.txs.find(t=>!used.has(t.id)&&pred(t)&&(t.accountId||'')===(accId||'')&&Math.abs(t.amount-amount)<0.005&&Math.abs(Date.parse(t.date)-d0)<=3*864e5)}
 function bkMap(x){const deb=x.credit_debit_indicator==='DBIT';let amt=Math.abs(parseFloat(x.transaction_amount&&x.transaction_amount.amount)||0);if(deb)amt=-amt;
@@ -1563,6 +1563,7 @@ function bankAfterBoot(){if(BK_CB&&!bankAfterBoot.done){bankAfterBoot.done=true;
 async function bkAuto(){if(!bkReady()||!bk().conns.length)return;
   if(loggedIn()){await bkSchedPush(false);await bkInbox();
     if(bkSched.active&&bkSched.last_run&&Date.now()-bkSched.last_run<16*3600e3)return}
+  if(loggedIn()&&bkSched.active){if(Date.now()-(bk().lastFetch||0)>4*3600e3)bkRun(false);return}
   if(Date.now()-(bk().lastFetch||0)>4*3600e3)bkFetch(false)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!locked&&loggedIn()&&Date.now()-bkInboxT>120e3)bkInbox().then(()=>{if(curTab()==='mehr')render()})});
 setInterval(()=>{if(!document.hidden&&S&&!locked&&loggedIn())bkInbox()},15*60e3);
@@ -2848,7 +2849,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.5. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.26.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3000,3 +3001,15 @@ async function billOwnOld(){if(S.settings&&S.settings.own1254)return;const L=bil
 
 /* 1.25.5: Kündigung bei jedem Öffnen prüfen, nicht nur einmal */
 {const _r=render;render=function(){try{if(S&&S.units&&S.txs){let ch=0;S.units.forEach(u=>{if(u.end&&endFix(u))ch++});if(ch){save();setTimeout(()=>toast(ch===1?'Eine Einheit ist wieder vermietet, die alte Kündigung wurde entfernt.':ch+' Einheiten sind wieder vermietet, alte Kündigungen wurden entfernt.'),700)}}}catch(e){}return _r.apply(this,arguments)}}
+
+/* 1.26.0: Abruf über den Server (wie der Zeitplan), statt direkt aus der App */
+let bkRunBusy=false;
+async function bkRun(manual){if(bkRunBusy)return;bkRunBusy=true;if(manual)toast('Umsätze werden abgerufen …',8000);
+  try{const j=await bkApi('/sched/run',{method:'POST',body:'{}'});await bkInbox();const b=bk();
+    if(manual){if(j.skipped)toast('Gerade erst abgerufen. In ein paar Minuten geht es wieder.');
+      else if(j.errs&&j.errs.length)toast('Abruf fertig, aber eine Bank meldete einen Fehler ('+j.errs.join(', ')+').',7000);
+      else toast(b.lastNew?b.lastNew+' neue Umsätze.':'Abgerufen, keine neuen Umsätze.')}
+    const g=await bkApi('/sched');Object.assign(bkSched,g,{ok:true});render()}
+  catch(e){if(manual)toast(e.code==='NOT_FOUND'||e.code==='NO_SCHED'?'Der Server ist noch nicht aktualisiert.':'Abruf fehlgeschlagen: '+bkErrText(e),7000)}
+  finally{bkRunBusy=false}}
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="bkRun"]'))bkRun(true)});
