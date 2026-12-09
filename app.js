@@ -516,7 +516,7 @@ function learnSection(){const E=Object.entries(S.learn||{});const what=v=>v.t===
 function autoAssign2(tx){
   const hay=nrm(tx.name+' '+tx.purpose);
   if(/vlastiti ra|umbuchung|uebertrag eigenes/.test(hay)||isOwnTransfer(tx)){tx.type='ignore';return true}
-  if(tx.amount>0&&DEP_RE.test(hay)){let c=tx.iban?S.units.filter(u=>u.iban&&normIban(u.iban)===tx.iban):[];if(!c.length)c=S.units.filter(u=>unitMatches(u,hay));if(c.length){depMark(tx,c[0]);return true}}
+  if(tx.amount>0&&DEP_RE.test(hay)&&!RENT_RE.test(hay)){let c=tx.iban?S.units.filter(u=>u.iban&&normIban(u.iban)===tx.iban):[];if(!c.length)c=S.units.filter(u=>unitMatches(u,hay));if(c.length){depMark(tx,c[0]);return true}}
   {const lv=S.learn&&S.learn[learnKey(tx)];if(lv&&learnApply(tx,lv))return true}
   if(tx.amount<0){const hay=nrm((tx.name||'')+' '+(tx.purpose||''));const c=(S.credits||[]).find(c=>c.keyword&&hay.includes(nrm(c.keyword)));if(c){tx.type='expense';tx.category='Kredit & Zinsen';tx.creditId=c.id;tx.propertyId=c.propertyId||'';return true}}
   if(tx.amount>0&&/kamat|habenzins|zinsgutschrift/.test(hay)&&S.icats.includes('Zinsen & Dividenden')){tx.type='income';tx.category='Zinsen & Dividenden';return true}
@@ -2847,7 +2847,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.2. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2957,7 +2957,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="repAd
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-rpy'){const l=$('#f-rpil');if(l)l.hidden=e.target.value!=='ja'}});
 
 /* ===== 1.25.0: Kaution ≠ Miete, Kündigung nicht hängen lassen, mehrere Rechnungen pro Mail ===== */
-const DEP_RE=/kaucij|kaution|\bpolog|depozit|jam[cč]evin|mietsicherheit|security deposit/;
+const DEP_RE=/kaucij|kaution|\bpolog|depozit|jam[cč]evin|mietsicherheit|security deposit/,RENT_RE=/najam|najamnin|stanarin|zakupnin|\bmiete|\brent\b|\bnajma\b/;
 function depMark(tx,u){tx.type='income';tx.category='Kaution';if(u){tx.unitId=u.id}tx.forMonth='';S.icats=S.icats||[];if(!S.icats.includes('Kaution'))S.icats.push('Kaution')}
 function endFix(u){if(!u||!u.end)return false;const cm=monthOf(todayISO());
   const startAfter=u.start&&u.start>u.end;
@@ -2974,5 +2974,10 @@ async function billSplitOld(){if(!loggedIn()||!mailOn()||!bk().ek)return;const L
     nb.forEach(x=>{x.propertyId=x.propertyId||b.propertyId;x.created=b.created});const A=bills(),i=A.indexOf(b);if(i<0)continue;A.splice(i,1,...nb);n+=nb.length-1}catch(e){}}
   if(n){billMatch();save();render();toast(n===1?'1 weitere Rechnung in einer Mail gefunden.':n+' weitere Rechnungen in Mails gefunden.')}}
 {const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig125){S.settings.mig125=1;let ch=0;
-    S.txs.forEach(t=>{if(t.type==='rent'&&t.amount>0&&DEP_RE.test(nrm((t.name||'')+' '+(t.purpose||'')))){depMark(t,unitOf(t.unitId));ch++}});
+    S.txs.forEach(t=>{const h=nrm((t.name||'')+' '+(t.purpose||''));if(t.type==='rent'&&t.amount>0&&DEP_RE.test(h)&&!RENT_RE.test(h)){depMark(t,unitOf(t.unitId));ch++}});
     S.units.forEach(u=>{if(endFix(u))ch++});save();if(ch)setTimeout(()=>toast('Kaution und Kündigungsstand bei den Einheiten wurden korrigiert.'),600)}}catch(e){}return _r.apply(this,arguments)}}
+
+/* 1.25.2: Kaution zurück zu Miete, wenn im Text auch Miete steht */
+{const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig1252){S.settings.mig1252=1;let ch=0;
+  S.txs.forEach(t=>{if(t.type==='income'&&t.category==='Kaution'&&t.unitId&&unitOf(t.unitId)&&RENT_RE.test(nrm((t.name||'')+' '+(t.purpose||'')))){t.type='rent';t.category='';t.forMonth=monthOf(t.date);ch++}});
+  save();if(ch)setTimeout(()=>toast(ch===1?'1 Mietzahlung wurde wieder als Miete erkannt.':ch+' Mietzahlungen wurden wieder als Miete erkannt.'),900)}}catch(e){}return _r.apply(this,arguments)}}
