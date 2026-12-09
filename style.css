@@ -599,3 +599,4 @@ button.kv.kvb span small{display:block;font-size:.78rem;color:var(--muted)}
 .unet .kv span small{display:block;font-size:.78rem;color:var(--muted)}
 .mbox>.akrep,.mbox>.kvs,.mbox>.unet{flex-shrink:0}
 .mbox .akm{width:58px}
+.mbox:focus{outline:none}

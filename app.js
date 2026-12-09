@@ -205,7 +205,7 @@ const unitOf=id=>S.units.find(u=>u.id===id);
 const accOf=id=>S.accounts.find(a=>a.id===id);
 const unitLabel=u=>{const p=propOf(u.propertyId);const s=p?p.name.split(/[\s,]+/)[0]:'';return (s&&s!==u.name?s+' ':'')+u.name};
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,arguments[1]||4200)}
-function modal(html){const m=$('#modal');m.innerHTML='<div class="mbox" role="dialog" aria-modal="true">'+html+'</div>';m.hidden=false;const f=m.querySelector('input:not([type=file]):not([type=checkbox]),select,textarea');if(f&&!f.readOnly&&!modal.nofocus)f.focus();modal.nofocus=false}
+function modal(html){const m=$('#modal');m.innerHTML='<div class="mbox" role="dialog" aria-modal="true">'+html+'</div>';m.hidden=false;const bx=m.firstElementChild;bx.tabIndex=-1;try{bx.focus({preventScroll:true})}catch(e){}modal.nofocus=false}
 function closeModal(){const m=$('#modal');m.hidden=true;m.innerHTML=''}
 let pendingFn=null;
 function ask(msg,ok,fn){pendingFn=fn;modal('<h3>Bitte bestätigen</h3><p>'+esc(msg)+'</p><div class="mact"><button data-act="close">Abbrechen</button><button class="primary" data-act="confirmOk">'+esc(ok)+'</button></div>')}
@@ -2845,7 +2845,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.24.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.24.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
