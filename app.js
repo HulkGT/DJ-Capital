@@ -1930,6 +1930,7 @@ async function billFromMail(meta){const id=uid(),f=(meta.files||[])[0];
   if(b.amount==null&&g.amount)b.amount=g.amount;if(!b.iban&&g.iban)b.iban=g.iban;if(g.due)b.due=g.due;
   if(scan&&scan.crop)try{await idbSet(KV,'bc:'+id,scan.crop)}catch(e){}
   b.hasCode=!!(scan&&scan.crop);b.noDetector=!!(scan&&scan.noDetector);
+  billOwnCheck(b,(scan&&scan.text||'')+' '+(meta.subject||'')+' '+(meta.files||[]).map(f=>f.name||'').join(' '));
   return b}
 async function mailPull(){if(billBusy||!loggedIn()||!mailOn()||!bk().ek)return 0;billBusy=true;billT=Date.now();let added=0;
   try{const j=await bkApi('/mail/inbox');const ids=[];
@@ -1941,7 +1942,7 @@ async function mailPull(){if(billBusy||!loggedIn()||!mailOn()||!bk().ek)return 0
     if(ids.length){save();await bkApi('/mail/ack',{method:'POST',body:JSON.stringify({ids})})}
     if(billMatch()||added){save();render()}
     if(added)toast(added===1?'Neue Rechnung eingegangen.':added+' neue Rechnungen eingegangen.')}
-  catch(e){}finally{billBusy=false}if(!mailPull.split){mailPull.split=1;billSplitOld()}return added}
+  catch(e){}finally{billBusy=false}if(!mailPull.split){mailPull.split=1;billSplitOld().then(billOwnOld)}return added}
 function billMatch(){let n=0;const used=new Set(bills().filter(b=>b.paidTx).map(b=>b.paidTx));
   for(const b of billOpen()){if(!(b.amount>0))continue;const from=Date.parse(b.recv||todayISO())-3*864e5;
     const C=S.txs.filter(t=>t.amount<0&&Math.abs(t.amount+b.amount)<0.011&&Date.parse(t.date)>=from&&!used.has(t.id));if(!C.length)continue;
@@ -1959,7 +1960,7 @@ async function billView(id){const b=bills().find(x=>x.id===id);if(!b||!b.files||
   catch(e){if(w)w.close();toast('Die Rechnung konnte nicht geladen werden.')}}
 function billDue(b){if(!b.due)return '';const d=daysTo(b.due);return d<0?'seit '+(-d)+(d===-1?' Tag':' Tagen')+' fällig':d===0?'heute fällig':'fällig in '+d+(d===1?' Tag':' Tagen')}
 function billRow(b,compact){const late=b.due&&daysTo(b.due)<0&&b.status==='open';
-  return '<div class="bill'+(b.status!=='open'?' done':'')+(late?' late':'')+'"><div class="bhead"><span class="bic">'+ICON.bill+'</span><span class="bt2"><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(billWhereText(b)?'<i class="bwhere">'+esc(billWhereText(b))+'</i>':'')+(b.status==='paid'?'Bezahlt am '+dfmt(b.paidDate||todayISO()):b.status==='ignored'?'Keine Rechnung':(b.due?esc(billDue(b))+' · '+dfmt(b.due):'Eingegangen am '+dfmt(b.recv))+(b.part?' · Rechnung '+b.part:''))+'</small></span><span class="num'+(b.status==='open'?'':' muted')+'">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>'
+  return '<div class="bill'+(b.status!=='open'?' done':'')+(late?' late':'')+'"><div class="bhead"><span class="bic">'+ICON.bill+'</span><span class="bt2"><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(billWhereText(b)?'<i class="bwhere">'+esc(billWhereText(b))+'</i>':'')+(b.status==='paid'?'Bezahlt am '+dfmt(b.paidDate||todayISO()):b.status==='ignored'?(b.own?'Deine eigene Rechnung an einen Kunden':'Keine Rechnung'):(b.due?esc(billDue(b))+' · '+dfmt(b.due):'Eingegangen am '+dfmt(b.recv))+(b.part?' · Rechnung '+b.part:''))+'</small></span><span class="num'+(b.status==='open'?'':' muted')+'">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>'
     +(compact?'':'<div class="bmeta">'+(b.subject?'<small>'+esc(b.subject)+'</small>':'')+(b.iban?'<small>IBAN '+esc(b.iban)+(b.ref?' · '+esc(b.ref):'')+'</small>':'')+'</div>')
     +(b.status==='open'?'<div class="form bact">'+(isDebit(b)?'<span class="hint" style="margin:0">Wird per Lastschrift abgebucht'+(debitAcc(b)?' ('+esc(debitAcc(b))+')':'')+', die App hakt sie dann selbst ab.</span>':'<button data-act="billPaid" data-id="'+b.id+'">Schon bezahlt</button><button data-act="billNo" data-id="'+b.id+'">Keine Rechnung</button>')+(compact?'':'<button data-act="billView" data-id="'+b.id+'">Rechnung ansehen</button><button data-act="billMore" data-id="'+b.id+'">…</button>')+'</div>':'')+'</div>'}
 function billCard(){if(!mailOn())return '';const L=billOpen();if(!L.length)return '';
@@ -2847,7 +2848,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.3. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.4. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2986,3 +2987,13 @@ async function billSplitOld(){if(!loggedIn()||!mailOn()||!bk().ek)return;const L
 {const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig1253){S.settings.mig1253=1;let ch=0;
   S.txs.forEach(t=>{const u=t.type==='rent'&&unitOf(t.unitId);if(u&&!(+t.dep)&&u.rent>0&&t.amount>u.rent+0.005&&DEP_RE.test(nrm((t.name||'')+' '+(t.purpose||'')))){t.dep=Math.round((t.amount-u.rent)*100)/100;ch++}});
   save();if(ch)setTimeout(()=>toast(ch===1?'1 Zahlung als Miete + Kaution aufgeteilt.':ch+' Zahlungen als Miete + Kaution aufgeteilt.'),1200)}}catch(e){}return _r.apply(this,arguments)}}
+
+/* 1.25.4: eigene Ausgangsrechnungen (vom Kunden bezahlt) nicht als Eingangsrechnung */
+function billOwnCheck(b,text){try{const F=invFound(),N=invNumbers(String(text||'').replace(/(\d{3,7})\.pdf/gi,'RN $1'));
+  const hit=N.find(n=>F[n]&&(F[n].amount>0?(b.amount==null||Math.abs(F[n].amount-b.amount)<0.02):false));
+  if(hit){b.status='ignored';b.own=true;b.ownNr=hit;return true}}catch(e){}return false}
+async function billOwnOld(){if(S.settings&&S.settings.own1254)return;const L=bills().filter(b=>b.status==='open');let n=0;
+  for(const b of L){let txt=(b.subject||'')+' '+(b.files||[]).map(f=>f.name||'').join(' ');
+    for(const ff of b.files||[]){try{const sc=await scanBill(await mailFile(ff.fid),ff.type);txt+=' '+(sc&&sc.text||'')}catch(e){}}
+    if(billOwnCheck(b,txt))n++}
+  if(S.settings)S.settings.own1254=1;save();if(n){render();toast(n===1?'1 deiner eigenen Rechnungen wurde aus den Eingangsrechnungen genommen.':n+' deiner eigenen Rechnungen wurden aus den Eingangsrechnungen genommen.')}}
