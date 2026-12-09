@@ -2814,7 +2814,7 @@ function fListDlg(kind){const D=firmaData(),srt=a=>a.slice().sort((x,y)=>y.date.
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="fList"]');if(b)fListDlg(b.dataset.v)});
 
 /* ===== 1.22.0: Brutto → Netto, Steuer in Nebenkosten, Erinnerungen mit Uhrzeit ===== */
-function nettoUnits(pids){return S.units.filter(u=>pids.includes(u.propertyId)&&!u.own&&!u.end&&+u.rent>0)}
+function nettoUnits(pids){const cm=monthOf(todayISO());return S.units.filter(u=>pids.includes(u.propertyId)&&!u.own&&(!u.end||u.end>=cm)&&+u.rent>0)}
 function nettoCalc(pids){const tr=S.taxRate||{base:.7,rate:.12},rows=[];
   pids.forEach(pid=>{const U=nettoUnits([pid]);if(!U.length)return;const FA=(S.fixcosts||[]).filter(f=>f.propertyId===pid),dir=f=>f.unitId&&U.some(u=>u.id===f.unitId),mo=f=>f.amount*f.perYear/12;
     const shM=FA.filter(f=>!dir(f)).reduce((s,f)=>s+mo(f),0);
@@ -2848,7 +2848,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.4. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.5. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2997,3 +2997,6 @@ async function billOwnOld(){if(S.settings&&S.settings.own1254)return;const L=bil
     for(const ff of b.files||[]){try{const sc=await scanBill(await mailFile(ff.fid),ff.type);txt+=' '+(sc&&sc.text||'')}catch(e){}}
     if(billOwnCheck(b,txt))n++}
   if(S.settings)S.settings.own1254=1;save();if(n){render();toast(n===1?'1 deiner eigenen Rechnungen wurde aus den Eingangsrechnungen genommen.':n+' deiner eigenen Rechnungen wurden aus den Eingangsrechnungen genommen.')}}
+
+/* 1.25.5: Kündigung bei jedem Öffnen prüfen, nicht nur einmal */
+{const _r=render;render=function(){try{if(S&&S.units&&S.txs){let ch=0;S.units.forEach(u=>{if(u.end&&endFix(u))ch++});if(ch){save();setTimeout(()=>toast(ch===1?'Eine Einheit ist wieder vermietet, die alte Kündigung wurde entfernt.':ch+' Einheiten sind wieder vermietet, alte Kündigungen wurden entfernt.'),700)}}}catch(e){}return _r.apply(this,arguments)}}
