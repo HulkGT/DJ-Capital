@@ -516,6 +516,7 @@ function learnSection(){const E=Object.entries(S.learn||{});const what=v=>v.t===
 function autoAssign2(tx){
   const hay=nrm(tx.name+' '+tx.purpose);
   if(/vlastiti ra|umbuchung|uebertrag eigenes/.test(hay)||isOwnTransfer(tx)){tx.type='ignore';return true}
+  if(tx.amount>0&&DEP_RE.test(hay)){let c=tx.iban?S.units.filter(u=>u.iban&&normIban(u.iban)===tx.iban):[];if(!c.length)c=S.units.filter(u=>unitMatches(u,hay));depMark(tx,c[0]);return true}
   {const lv=S.learn&&S.learn[learnKey(tx)];if(lv&&learnApply(tx,lv))return true}
   if(tx.amount<0){const hay=nrm((tx.name||'')+' '+(tx.purpose||''));const c=(S.credits||[]).find(c=>c.keyword&&hay.includes(nrm(c.keyword)));if(c){tx.type='expense';tx.category='Kredit & Zinsen';tx.creditId=c.id;tx.propertyId=c.propertyId||'';return true}}
   if(tx.amount>0&&/kamat|habenzins|zinsgutschrift/.test(hay)&&S.icats.includes('Zinsen & Dividenden')){tx.type='income';tx.category='Zinsen & Dividenden';return true}
@@ -1934,13 +1935,13 @@ async function mailPull(){if(billBusy||!loggedIn()||!mailOn()||!bk().ek)return 0
   try{const j=await bkApi('/mail/inbox');const ids=[];
     for(const it of j.items||[]){let meta;try{meta=JSON.parse(new TextDecoder().decode(await openSealed(it.meta)))}catch(e){continue}
       const em=((meta.from||'').match(/<([^>]+)>/)||[0,meta.from||''])[1].trim().toLowerCase();
-      if(bills().some(b=>b.mid===meta.id)){ids.push(it.id);continue}
+      if(bills().some(b=>b.mid===meta.id||String(b.mid||'').startsWith(meta.id+'#'))){ids.push(it.id);continue}
       if((S.billIgnore||[]).includes(em)){ids.push(it.id);for(const f of meta.files||[])bkApi('/file/'+f.fid,{method:'DELETE'}).catch(()=>{});continue}
-      bills().unshift(await billFromMail(meta));ids.push(it.id);added++}
+      for(const nb of await billsFromMail(meta)){bills().unshift(nb);added++}ids.push(it.id)}
     if(ids.length){save();await bkApi('/mail/ack',{method:'POST',body:JSON.stringify({ids})})}
     if(billMatch()||added){save();render()}
     if(added)toast(added===1?'Neue Rechnung eingegangen.':added+' neue Rechnungen eingegangen.')}
-  catch(e){}finally{billBusy=false}return added}
+  catch(e){}finally{billBusy=false}if(!mailPull.split){mailPull.split=1;billSplitOld()}return added}
 function billMatch(){let n=0;const used=new Set(bills().filter(b=>b.paidTx).map(b=>b.paidTx));
   for(const b of billOpen()){if(!(b.amount>0))continue;const from=Date.parse(b.recv||todayISO())-3*864e5;
     const C=S.txs.filter(t=>t.amount<0&&Math.abs(t.amount+b.amount)<0.011&&Date.parse(t.date)>=from&&!used.has(t.id));if(!C.length)continue;
@@ -1958,7 +1959,7 @@ async function billView(id){const b=bills().find(x=>x.id===id);if(!b||!b.files||
   catch(e){if(w)w.close();toast('Die Rechnung konnte nicht geladen werden.')}}
 function billDue(b){if(!b.due)return '';const d=daysTo(b.due);return d<0?'seit '+(-d)+(d===-1?' Tag':' Tagen')+' fällig':d===0?'heute fällig':'fällig in '+d+(d===1?' Tag':' Tagen')}
 function billRow(b,compact){const late=b.due&&daysTo(b.due)<0&&b.status==='open';
-  return '<div class="bill'+(b.status!=='open'?' done':'')+(late?' late':'')+'"><div class="bhead"><span class="bic">'+ICON.bill+'</span><span class="bt2"><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(billWhereText(b)?'<i class="bwhere">'+esc(billWhereText(b))+'</i>':'')+(b.status==='paid'?'Bezahlt am '+dfmt(b.paidDate||todayISO()):b.status==='ignored'?'Keine Rechnung':(b.due?esc(billDue(b))+' · '+dfmt(b.due):'Eingegangen am '+dfmt(b.recv)))+'</small></span><span class="num'+(b.status==='open'?'':' muted')+'">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>'
+  return '<div class="bill'+(b.status!=='open'?' done':'')+(late?' late':'')+'"><div class="bhead"><span class="bic">'+ICON.bill+'</span><span class="bt2"><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(billWhereText(b)?'<i class="bwhere">'+esc(billWhereText(b))+'</i>':'')+(b.status==='paid'?'Bezahlt am '+dfmt(b.paidDate||todayISO()):b.status==='ignored'?'Keine Rechnung':(b.due?esc(billDue(b))+' · '+dfmt(b.due):'Eingegangen am '+dfmt(b.recv))+(b.part?' · Rechnung '+b.part:''))+'</small></span><span class="num'+(b.status==='open'?'':' muted')+'">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>'
     +(compact?'':'<div class="bmeta">'+(b.subject?'<small>'+esc(b.subject)+'</small>':'')+(b.iban?'<small>IBAN '+esc(b.iban)+(b.ref?' · '+esc(b.ref):'')+'</small>':'')+'</div>')
     +(b.status==='open'?'<div class="form bact">'+(isDebit(b)?'<span class="hint" style="margin:0">Wird per Lastschrift abgebucht'+(debitAcc(b)?' ('+esc(debitAcc(b))+')':'')+', die App hakt sie dann selbst ab.</span>':'<button data-act="billPaid" data-id="'+b.id+'">Schon bezahlt</button><button data-act="billNo" data-id="'+b.id+'">Keine Rechnung</button>')+(compact?'':'<button data-act="billView" data-id="'+b.id+'">Rechnung ansehen</button><button data-act="billMore" data-id="'+b.id+'">…</button>')+'</div>':'')+'</div>'}
 function billCard(){if(!mailOn())return '';const L=billOpen();if(!L.length)return '';
@@ -2386,10 +2387,11 @@ function ctrParse(text){const T=String(text||'').replace(/\r/g,''),F=T.replace(/
   const W={jedan:1,jednog:1,jedna:1,dva:2,dvije:2,tri:3,četiri:4,cetiri:4,šest:6,sest:6,ein:1,einem:1,zwei:2,drei:3,sechs:6,one:1,two:2,three:3,six:6};
   const nt=/(?:otkazn\w*\s+rok\w*|rok\w*\s+otkaz\w*|k[üu]ndigungsfrist|notice\s+period)[^0-9a-zčćžšđ]{0,60}?(?:\S+\s+){0,4}?(\d{1,3}|jedan|jednog|jedna|dva|dvije|tri|četiri|cetiri|šest|sest|ein|einem|zwei|drei|sechs|one|two|three|six)\s*(?:\(\w+\)\s*)?(mjesec\w*|monat\w*|month\w*|dan\w*|tag\w*|day\w*)/i.exec(F);
   if(nt){let n=W[nt[1].toLowerCase()]||+nt[1];if(/^(dan|tag|day)/i.test(nt[2]))n=Math.round(n/30);if(n>=1&&n<=24)o.notice=n}
+  {const d=/(?:pla[cć]a\w*|uplat\w*|zahl\w*|f[äa]llig\w*|payable|paid|due)[^.;]{0,80}?(?:najkasnije\s+)?(?:do|bis(?:\s+(?:sp[äa]testens\s+)?zum)?|zum|by(?:\s+the)?|on\s+the|until\s+the)\s+(\d{1,2})\s*(?:\.|-?og|-?ga|th|st|nd|rd)?\s*(?:dan\w*\s+)?(?:u\s+|im\s+|des\s+|of\s+(?:the|each)\s+|every\s+|svakog\s+)?(?:mjesec\w*|monat\w*|month\w*|tekuć\w*|tekuc\w*|kalender\w*)/i.exec(F)||/(?:najkasnije\s+)?do\s+(\d{1,2})\.\s*(?:dan\w*\s+)?u\s+mjesecu/i.exec(F)||/(?:bis|zum)\s+(?:sp[äa]testens\s+)?(?:zum\s+)?(\d{1,2})\.\s*(?:werktag\s+)?(?:des\s+monats|eines\s+(?:jeden\s+)?monats|jedes\s+monats|im\s+monat)/i.exec(F);if(d){const n=+d[1];if(n>=1&&n<=31)o.due=n}}
   if(/\bOV-\s?\d|solemniz|javnobilje[žz]ni[čc]k|potvr[đd]uje\s+se\s+da\s+je|ovjerava\s+se\s+(vlastoru[čc]ni\s+)?potpis|notariell\w*\s+beglaubig|beglaubigt\s+wird|UR-?Nr\.?\s*\d/i.test(F))o.notar=true;
   return o}
-const CTR_F=[['tenant','Mieter',v=>v],['rent','Miete / Monat',v=>eur(v)],['deposit','Kaution',v=>eur(v)],['start','Mietbeginn',v=>dfmt(v)],['end','Vertrag bis',v=>dfmt(v)],['notice','Kündigungsfrist',v=>v+' Monate']];
-function ctrOld(u,k){return k==='tenant'?u.tenant:k==='rent'?u.rent:k==='deposit'?u.deposit:k==='start'?(u.start?u.start+'-01':''):k==='end'?u.contractEnd:u.noticeMonths}
+const CTR_F=[['tenant','Mieter',v=>v],['rent','Miete / Monat',v=>eur(v)],['deposit','Kaution',v=>eur(v)],['start','Mietbeginn',v=>dfmt(v)],['end','Vertrag bis',v=>dfmt(v)],['notice','Kündigungsfrist',v=>v+' Monate'],['due','Fällig am',v=>v+'. des Monats']];
+function ctrOld(u,k){return k==='tenant'?u.tenant:k==='rent'?u.rent:k==='deposit'?u.deposit:k==='start'?(u.start?u.start+'-01':''):k==='end'?u.contractEnd:k==='due'?u.dueDay:u.noticeMonths}
 function ctrSame(u,k,v){const o=ctrOld(u,k);if(k==='tenant')return nkey(o||'')===nkey(v);if(k==='start')return (u.start||'')===v.slice(0,7);return o!=null&&o!==''&&String(o)===String(v)}
 function ctrBox(u,o){const L=CTR_F.filter(([k])=>o[k]);if(!L.length)return '<p class="hint ctrnone">Im Vertrag wurde nichts erkannt, was die App übernehmen kann. Fotos und eingescannte PDFs ohne Text kann sie noch nicht lesen.</p>';
   return '<div class="ctrb"><b>Aus dem Vertrag erkannt</b><small>Angehakt wird in „'+esc(unitLabel(u))+'“ übernommen.</small>'+L.map(([k,l,f])=>{const old=ctrOld(u,k),same=ctrSame(u,k,o[k]);
@@ -2403,7 +2405,7 @@ function ctrApply(unitId,keys){const p=docPick.pending,o=p&&p.ctr,u=unitOf(unitI
   const K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);
   K.forEach(k=>{const v=o[k];n++;
     if(k==='tenant'){const old=u.tenant;if(old&&nkey(old)!==nkey(v)&&!nrm(old).split(/[\s,]+/).filter(x=>x.length>=4).some(x=>nrm(v).split(/[\s,]+/).includes(x))){(u.past=u.past||[]).push({tenant:old,start:u.start||'',end:u.end||monthOf(todayISO()),rent:+u.rent||0});u.end='';delete u.cancel}u.tenant=v;if(old&&!(u.keywords||'').trim()){const ta=nrm(old).split(/[\s,]+/).filter(x=>x.length>=4),tb=nrm(v).split(/[\s,]+/).filter(x=>x.length>=4),sh=ta.filter(x=>tb.includes(x));if(sh.length&&!ta.every(x=>tb.includes(x)))u.keywords=sh.join(', ')}}
-    else if(k==='rent')u.rent=v;else if(k==='deposit')u.deposit=v;else if(k==='start')u.start=v.slice(0,7);else if(k==='end')u.contractEnd=v;else if(k==='notice')u.noticeMonths=v});
+    else if(k==='rent')u.rent=v;else if(k==='deposit')u.deposit=v;else if(k==='start')u.start=v.slice(0,7);else if(k==='end')u.contractEnd=v;else if(k==='notice')u.noticeMonths=v;else if(k==='due')u.dueDay=Math.min(28,v)});endFix(u);
   return n}
 I18N.push(['Aus dem Vertrag erkannt','Found in the contract','Prepoznato u ugovoru'],['Angehakt wird in „{n}“ übernommen.','Ticked items are saved to “{n}”.','Označeno se sprema u „{n}”.'],['Mieter: {n}','Tenant: {n}','Najmoprimac: {n}'],['Miete / Monat: {n}','Rent / month: {n}','Najamnina / mjesec: {n}'],['Kaution: {n}','Deposit: {n}','Polog: {n}'],['Mietbeginn: {n}','Lease start: {n}','Početak najma: {n}'],['Vertrag bis: {n}','Contract until: {n}','Ugovor do: {n}'],['Kündigungsfrist: {n} Monate','Notice period: {n} months','Otkazni rok: {n} mjeseci'],['steht schon so drin','already saved like this','već je tako upisano'],['bisher: {n}','so far: {n}','dosad: {n}'],['bisher leer','empty so far','dosad prazno'],['Vertrag wird gelesen …','Reading contract …','Čitam ugovor …'],
 ['Im Vertrag wurde nichts erkannt, was die App übernehmen kann. Fotos und eingescannte PDFs ohne Text kann sie noch nicht lesen.','Nothing the app can take over was found in the contract. Photos and scanned PDFs without text cannot be read yet.','U ugovoru nije prepoznato ništa što aplikacija može preuzeti. Fotografije i skenirane PDF-ove bez teksta još ne može čitati.'],
@@ -2845,7 +2847,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.24.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.25.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2953,3 +2955,24 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="repAd
   else if(a==='repEditU'){const r=(S.repairs||[]).find(x=>x.id===id);if(r){ui.akteProp=r.propertyId;repDlg(id,{back:1})}}
   else if(a==='fixGo'){ui.immo='akte';ui.akteProp=id;saveUi();closeModal();location.hash='#immo';render()}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-rpy'){const l=$('#f-rpil');if(l)l.hidden=e.target.value!=='ja'}});
+
+/* ===== 1.25.0: Kaution ≠ Miete, Kündigung nicht hängen lassen, mehrere Rechnungen pro Mail ===== */
+const DEP_RE=/kaucij|kaution|\bpolog|depozit|jam[cč]evin|mietsicherheit|security deposit/;
+function depMark(tx,u){tx.type='income';tx.category='Kaution';if(u){tx.unitId=u.id}tx.forMonth='';S.icats=S.icats||[];if(!S.icats.includes('Kaution'))S.icats.push('Kaution')}
+function endFix(u){if(!u||!u.end)return false;const cm=monthOf(todayISO());
+  const startAfter=u.start&&u.start>u.end;
+  const paidAfter=u.end<cm&&S.txs.some(t=>t.type==='rent'&&t.unitId===u.id&&(t.forMonth||monthOf(t.date))>u.end);
+  if(!startAfter&&!paidAfter)return false;
+  if(u.tenant&&!(u.past||[]).some(p=>p.end===u.end)&&startAfter){}
+  u.end='';delete u.cancel;return true}
+async function billsFromMail(meta){const P=(meta.files||[]).filter(f=>/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||''));
+  if(P.length<2)return [await billFromMail(meta)];const out=[];
+  for(let i=0;i<P.length;i++){const b=await billFromMail(Object.assign({},meta,{files:[P[i]],text:''}));b.mid=meta.id+'#'+i;b.fname=P[i].name||'';b.part=(i+1)+'/'+P.length;out.push(b)}
+  return out}
+async function billSplitOld(){if(!loggedIn()||!mailOn()||!bk().ek)return;const L=bills().filter(b=>b.status==='open'&&!b.part&&(b.files||[]).filter(f=>/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||'')).length>1);if(!L.length)return;
+  let n=0;for(const b of L){try{const nb=await billsFromMail({id:b.mid,from:b.from,subject:b.subject,date:b.recv,files:b.files,text:''});if(nb.length<2)continue;
+    nb.forEach(x=>{x.propertyId=x.propertyId||b.propertyId;x.created=b.created});const A=bills(),i=A.indexOf(b);if(i<0)continue;A.splice(i,1,...nb);n+=nb.length-1}catch(e){}}
+  if(n){billMatch();save();render();toast(n===1?'1 weitere Rechnung in einer Mail gefunden.':n+' weitere Rechnungen in Mails gefunden.')}}
+{const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig125){S.settings.mig125=1;let ch=0;
+    S.txs.forEach(t=>{if(t.type==='rent'&&t.amount>0&&DEP_RE.test(nrm((t.name||'')+' '+(t.purpose||'')))){depMark(t,unitOf(t.unitId));ch++}});
+    S.units.forEach(u=>{if(endFix(u))ch++});save();if(ch)setTimeout(()=>toast('Kaution und Kündigungsstand bei den Einheiten wurden korrigiert.'),600)}}catch(e){}return _r.apply(this,arguments)}}
