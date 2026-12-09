@@ -589,3 +589,13 @@ main .group>.list>.item.plan.wip,.item.plan.wip{box-shadow:inset 5px 0 0 var(--i
 .fsum .num.warn{color:var(--warn)}
 .ftaxh{margin-top:6px}
 body.hide .ftax b{filter:blur(9px)}
+
+/* 1.24.0 antippbare Details, Einheit-Rechnung */
+button.kv.kvb,button.erow.ebtn{width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;font:inherit;color:inherit;text-align:left;cursor:pointer;font-weight:400;box-shadow:none;margin:0;min-height:0}
+button.kv.kvb{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 14px}
+button.erow.ebtn{padding:10px 16px;align-items:center}
+button.kv.kvb:hover,button.erow.ebtn:hover{background:var(--surface-2,rgba(255,255,255,.04))}
+button.kv.kvb span small{display:block;font-size:.78rem;color:var(--muted)}
+.unet .kv span small{display:block;font-size:.78rem;color:var(--muted)}
+.mbox>.akrep,.mbox>.kvs,.mbox>.unet{flex-shrink:0}
+.mbox .akm{width:58px}
