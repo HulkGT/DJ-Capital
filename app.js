@@ -104,7 +104,7 @@ function unitMatches(u,hay){
   const toks=nrm(u.tenant).split(/[\s,]+/).filter(x=>x.length>=4);
   return toks.length>0&&toks.every(k=>hay.includes(k));
 }
-function pickUnit(cands,amount){return cands.find(u=>Math.abs((u.rent||0)-amount)<0.005)||cands[0]||null}
+function pickUnit(cands,amount){return cands.find(u=>Math.abs((u.rent||0)+(+u.nk||0)-amount)<0.005)||cands.find(u=>Math.abs((u.rent||0)-amount)<0.005)||cands[0]||null}
 function autoAssign(tx,S){
   const hay=nrm(tx.name+' '+tx.purpose);
   if(tx.amount>0){
@@ -120,7 +120,7 @@ function autoAssign(tx,S){
 }
 function rentStatus(unit,ym,txs,today){
   if(unit.start&&ym<unit.start)return null;if(unit.end&&ym>unit.end)return null;
-  const exp=rentAt(unit,ym)||0;if(exp<=0)return {exp:0,got:0,st:'none',missing:0};
+  const exp=(rentAt(unit,ym)||0)+(nkAt(unit,ym)||0);if(exp<=0)return {exp:0,got:0,st:'none',missing:0};
   const got=txs.filter(t=>t.type==='rent'&&t.unitId===unit.id&&(t.forMonth||monthOf(t.date))===ym).reduce((s,t)=>s+t.amount-(+t.dep||0),0);
   const due=ym+'-'+pad(Math.min(Math.max(unit.dueDay||3,1),28));
   let st;
@@ -316,7 +316,7 @@ function reportHtml(y){y=String(y);
     const ri=rent.reduce((s,t)=>s+t.amount,0),eo=-ex.reduce((s,t)=>s+t.amount,0);totInc+=ri;totOut+=eo;
     h+='<h3>'+e(p.name)+'</h3><table><tr><th>Einheit</th><th>Mieter</th><th class="r">Monate bezahlt</th><th class="r">Mieteinnahmen</th></tr>'+units.map(u=>{const r=rent.filter(t=>t.unitId===u.id);const ms=new Set(r.map(t=>t.forMonth||monthOf(t.date))).size;return r.length?'<tr><td>'+e(u.name)+'</td><td>'+e(u.tenant||'')+'</td><td class="r">'+ms+'</td><td class="r">'+E(r.reduce((s,t)=>s+t.amount,0))+'</td></tr>':''}).join('')+'<tr class="sum"><td colspan="3">Summe Mieten</td><td class="r">'+E(ri)+'</td></tr></table>';
     if(ex.length)h+='<table><tr><th>Datum</th><th>Ausgabe</th><th>Kategorie</th><th class="r">Betrag</th></tr>'+ex.sort((a,b)=>a.date.localeCompare(b.date)).map(t=>'<tr><td>'+dfmt(t.date)+'</td><td>'+e(t.purpose||t.name)+(t.receipt?' (Beleg in der App)':'')+'</td><td>'+e(t.category||'')+'</td><td class="r">'+E(-t.amount)+'</td></tr>').join('')+'<tr class="sum"><td colspan="3">Summe Ausgaben</td><td class="r">'+E(eo)+'</td></tr></table>';
-    const tax=ri*tr.base*tr.rate;h+='<table><tr><td>Ergebnis vor Steuer</td><td class="r"><b>'+E(ri-eo)+'</b></td></tr><tr><td class="muted">Steuer geschätzt ('+Math.round(tr.rate*100)+' % auf '+Math.round(tr.base*100)+' % der Miete)</td><td class="r muted">'+E(tax)+'</td></tr></table>'});
+    const tax=rent.reduce((s,t)=>s+taxable(t),0)*tr.base*tr.rate;h+='<table><tr><td>Ergebnis vor Steuer</td><td class="r"><b>'+E(ri-eo)+'</b></td></tr><tr><td class="muted">Steuer geschätzt ('+Math.round(tr.rate*100)+' % auf '+Math.round(tr.base*100)+' % der Miete)</td><td class="r muted">'+E(tax)+'</td></tr></table>'});
   if(IO)h+='<table><tr class="sum"><td>Immobilien gesamt: Einnahmen '+E(totInc)+' · Ausgaben '+E(totOut)+'</td><td class="r">'+E(totInc-totOut)+'</td></tr></table>';
   const inc=L.filter(t=>t.type==='income'),pex=L.filter(t=>t.type==='expense'&&(!IO||!propOf(t.propertyId)));
   const grp=(l)=>{const m={};l.forEach(t=>{const c=t.category||'Ohne Kategorie';m[c]=(m[c]||0)+Math.abs(t.amount)});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
@@ -524,7 +524,7 @@ function autoAssign2(tx){
   if(tx.amount>0){
     let c=tx.iban?S.units.filter(u=>u.iban&&normIban(u.iban)===tx.iban):[];
     if(!c.length)c=S.units.filter(u=>u.rent>0&&unitMatches(u,hay));
-    const u=pickUnit(c,tx.amount);if(u){tx.type='rent';tx.unitId=u.id;tx.forMonth=monthOf(tx.date);if(DEP_RE.test(hay)&&u.rent>0&&tx.amount>u.rent+0.005)tx.dep=Math.round((tx.amount-u.rent)*100)/100;return true}
+    const u=pickUnit(c,tx.amount);if(u){tx.type='rent';tx.unitId=u.id;tx.forMonth=monthOf(tx.date);if(DEP_RE.test(hay)&&u.rent>0&&tx.amount>uDue(u)+0.005)tx.dep=Math.round((tx.amount-uDue(u))*100)/100;return true}
   }
   for(const r of S.rules){if(!r.keyword||!hay.includes(nrm(r.keyword)))continue;
     if(tx.amount<0&&S.cats.includes(r.category)){tx.type='expense';tx.category=r.category;tx.propertyId=r.propertyId||'';return true}
@@ -768,7 +768,7 @@ function vInfos(){
     +'<div class="h2row" style="margin-top:6px"><h3>Notizen & Unterlagen</h3><button class="small" data-act="editNote">+ Notiz</button></div>'+(notes||'<p class="hint">Hier notierst du z. B. Steuernummern, Ansprechpartner bei Behörden oder wo Unterlagen liegen.</p>');
 }
 function rendCard(p,tr,today){const price=(p.buy||[]).reduce((s,b)=>s+(+b.price||0),0)*(1-ownFrac(p));const rentM=S.units.filter(u=>u.propertyId===p.id&&(!u.end||u.end>=monthOf(today))).reduce((s,u)=>s+(+u.rent||0),0);
-  const fixM=(S.fixcosts||[]).filter(f=>f.propertyId===p.id&&fxOn(f)).reduce((s,f)=>s+f.amount*f.perYear,0)/12,taxM=rentM*tr.base*tr.rate,net=rentM-fixM-taxM;
+  const fixM=(S.fixcosts||[]).filter(f=>f.propertyId===p.id&&fxOn(f)).reduce((s,f)=>s+f.amount*f.perYear,0)/12,taxM=rentM*tr.base*tr.rate,net=rentM+S.units.filter(u=>u.propertyId===p.id&&(!u.end||u.end>=monthOf(today))).reduce((s,u)=>s+(+u.nk||0),0)-fixM-taxM;
   if(!price)return '<div class="rend"><div class="h2row"><b>'+esc(p.name)+'</b><button class="small" data-act="editProp" data-id="'+p.id+'">Kaufpreis eintragen</button></div><small class="hint">Ohne Kaufpreis kann die App keine Rendite rechnen.</small></div>';
   const br=rentM*12/price*100,nr=net*12/price*100,lv=nr<3?['neg','schwach','Unter 3 % netto: Das Geld wäre anderswo oft ähnlich gut angelegt. Prüfe Miete und Fixkosten.']:nr<5?['warn','solide','3–5 % netto: ein ordentlicher Wert für vermietete Wohnungen.']:['pos','gut','Über 5 % netto: ein guter Wert.'];
   const pct=v=>v.toFixed(1).replace('.',',')+' %';
@@ -783,7 +783,7 @@ function rendCard(p,tr,today){const price=(p.buy||[]).reduce((s,b)=>s+(+b.price|
 function rendUnits(p,price,fixM,tr,today){const U=S.units.filter(u=>u.propertyId===p.id&&!u.own&&(!u.end||u.end>=monthOf(today)));if(U.length<2)return '';
   const byM=U.every(u=>+u.sqm>0),W=u=>byM?+u.sqm:(+u.rent||0),rentAll=U.reduce((s,u)=>s+W(u),0),own=U.reduce((s,u)=>s+(+u.buyShare||0),0),noOwn=U.filter(u=>!(+u.buyShare)),restRent=noOwn.reduce((s,u)=>s+W(u),0),rest=Math.max(0,price-own);
   const pct=v=>v.toFixed(1).replace('.',',')+' %';
-  const rows=U.map(u=>{const r=+u.rent||0,share=rentAll?W(u)/rentAll:1/U.length,pr=+u.buyShare||(restRent?rest*W(u)/restRent:rest/Math.max(1,noOwn.length)),fx=fixM*share,tx=r*tr.base*tr.rate,net=r-fx-tx,nr=pr?net*12/pr*100:0,nv=pvalR(p)&&price&&pr?net*12/(pr/price*pvalR(p))*100:nr,c=nv<3?'neg':nv<5?'warn':'pos';
+  const rows=U.map(u=>{const r=+u.rent||0,share=rentAll?W(u)/rentAll:1/U.length,pr=+u.buyShare||(restRent?rest*W(u)/restRent:rest/Math.max(1,noOwn.length)),fx=fixM*share,tx=r*tr.base*tr.rate,net=r+(+u.nk||0)-fx-tx,nr=pr?net*12/pr*100:0,nv=pvalR(p)&&price&&pr?net*12/(pr/price*pvalR(p))*100:nr,c=nv<3?'neg':nv<5?'warn':'pos';
     if(!r)return '<div class="erow"><span><b>'+esc(u.name||unitLabel(u))+'</b><small>Nicht vermietet oder selbst genutzt'+(+u.sqm?' · '+String(+u.sqm).replace('.',',')+' m²':'')+'<br>Anteil Kaufpreis '+eur(Math.round(pr))+(pvalR(p)&&price?' · heutiger Wert anteilig '+eur(Math.round(pr/price*p.value)):'')+'<br>Fixkosten-Anteil '+eur(Math.round(fx))+'/Mt.</small></span><span class="num">–</span></div>';
     return '<div class="erow"><span><b>'+esc(u.name||unitLabel(u))+'</b><small>'+(u.tenant?esc(u.tenant)+' · ':'')+'Miete '+eur(r)+' · Anteil Kaufpreis '+eur(Math.round(pr))+(+u.buyShare?'':' (geschätzt)')+(pvalR(p)&&price?'<br>Heutiger Wert anteilig '+eur(Math.round(pr/price*p.value))+' · Netto darauf '+pct(net*12/(pr/price*p.value)*100):'')+(+u.sqm?'<br>'+String(+u.sqm).replace('.',',')+' m²'+(r?' · Miete '+(r/u.sqm).toFixed(2).replace('.',',')+' €/m²':''):'')+'<br>Überschuss '+eur(Math.round(net))+'/Mt. · Brutto '+(pr?pct(r*12/pr*100):'–')+(net>0&&pr?' · amortisiert ca. '+Math.round(pr/(net*12))+' J.':'')+'</small></span><span class="num '+c+'">'+(pvalR(p)&&price&&pr?pct(net*12/(pr/price*pvalR(p))*100):pr?pct(nr):'–')+'</span></div>'}).join('');
   return '<details class="rhelp"><summary>Pro Wohnung ('+U.length+')</summary><div class="elist kvs">'+rows+'</div><p class="hint">Kaufpreis'+(pvalR(p)?', heutiger Wert':'')+' und Fixkosten sind '+(byM?'nach Wohnfläche (m²)':'nach Miethöhe')+' auf die Wohnungen verteilt.'+(byM?'':' Trägst du bei allen Wohnungen die m² ein, verteilt die App nach Fläche.')+' '+(pvalR(p)?'Die Prozentzahl rechts ist die Rendite auf den heutigen Wert.':'Die Prozentzahl rechts bezieht sich auf den Kaufpreis.')+' Kennst du den echten Anteil einer Wohnung, trag ihn unter Wohnung → Bearbeiten → „Anteil am Kaufpreis“ ein.</p></details>'}
@@ -1237,7 +1237,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-lang'){setL
   if(t.dataset.cl){const u=unitOf(t.dataset.id),k=t.dataset.k;if(!u.cl||u.cl.kind!==k)u.cl={kind:k,started:todayISO(),done:{}};if(t.checked)u.cl.done[t.dataset.cl]=todayISO();else delete u.cl.done[t.dataset.cl];save();clDlg(u.id,k);return}
   if(t.dataset.imp){const k=t.dataset.imp;if(k==='name')imp.map.names=[...document.querySelectorAll('[data-imp=name]')].filter(x=>x.checked).map(x=>+x.value);else imp.map[k]=+t.value;$('#imppv').innerHTML=impPreview();return}
   if(t.dataset.tx){const tx=S.txs.find(x=>x.id===t.dataset.tx);if(!tx)return;
-    if(t.dataset.f==='assign'){let v=t.value;tx.unitId='';tx.forMonth='';tx.creditId='';delete tx.dep;if(v.startsWith('rentdep:')){const u=unitOf(v.slice(8));v='rent:'+v.slice(8);if(u&&tx.amount>u.rent+0.005)tx.dep=Math.round((tx.amount-u.rent)*100)/100;else{toast('Der Betrag ist nicht höher als die Miete, also keine Kaution enthalten.')}}if(!v.startsWith('exp:'))tx.propertyId='';tx.category='';
+    if(t.dataset.f==='assign'){let v=t.value;tx.unitId='';tx.forMonth='';tx.creditId='';delete tx.dep;if(v.startsWith('rentdep:')){const u=unitOf(v.slice(8));v='rent:'+v.slice(8);if(u&&tx.amount>uDue(u)+0.005)tx.dep=Math.round((tx.amount-uDue(u))*100)/100;else{toast('Der Betrag ist nicht höher als die Miete, also keine Kaution enthalten.')}}if(!v.startsWith('exp:'))tx.propertyId='';tx.category='';
       if(v.startsWith('cr:')){const c=creditOf(v.slice(3));tx.type='expense';tx.category='Kredit & Zinsen';tx.creditId=c?c.id:'';tx.propertyId=(c&&c.propertyId)||''}else
       if(v.startsWith('rent:')){tx.type='rent';tx.unitId=v.slice(5);tx.forMonth=monthOf(tx.date);dedupeExcel(tx)}else if(v.startsWith('exp:')){tx.type='expense';tx.category=v.slice(4)}else if(v.startsWith('inc:')){tx.type='income';tx.category=v.slice(4)}else{tx.type=v;if(v==='loan'&&!tx.person)tx.person=(tx.name||'').replace(/^PayPal: /,'')}
       const more=learnFrom(tx);if(more)toast('Gemerkt. '+more+(more===1?' weiterer offener Umsatz':' weitere offene Umsätze')+' von diesem Empfänger wurde'+(more===1?'':'n')+' gleich mit zugeordnet.');
@@ -2823,7 +2823,7 @@ function nettoUnits(pids){const cm=monthOf(todayISO());return S.units.filter(u=>
 function nettoCalc(pids){const tr=S.taxRate||{base:.7,rate:.12},rows=[];
   pids.forEach(pid=>{const U=nettoUnits([pid]);if(!U.length)return;const FA=(S.fixcosts||[]).filter(f=>f.propertyId===pid&&fxOn(f)),dir=f=>f.unitId&&U.some(u=>u.id===f.unitId),mo=f=>f.amount*f.perYear/12;
     const shM=FA.filter(f=>!dir(f)).reduce((s,f)=>s+mo(f),0);
-    U.forEach(u=>{const b=+u.rent,fd=FA.filter(f=>f.unitId===u.id).reduce((s,f)=>s+mo(f),0),fs=shM/U.length,fx=fd+fs,tx=b*tr.base*tr.rate,pf=+u.puffer||0;rows.push({u,pid,b,fx,fd,fs,nU:U.length,tx,pf,n:b-fx-tx-pf})})});
+    U.forEach(u=>{const b=+u.rent+(+u.nk||0),fd=FA.filter(f=>f.unitId===u.id).reduce((s,f)=>s+mo(f),0),fs=shM/U.length,fx=fd+fs,tx=(+u.rent)*tr.base*tr.rate,pf=+u.puffer||0;rows.push({u,pid,b,fx,fd,fs,nU:U.length,tx,pf,n:b-fx-tx-pf})})});
   const T=k=>rows.reduce((s,r)=>s+r[k],0);
   const from=addMonth(monthOf(todayISO()),-11);const rep=(S.repairs||[]).filter(r=>pids.includes(r.propertyId)&&(r.date||'').slice(0,7)>=from).reduce((s,r)=>s+(+r.amount||0)-(+r.ins||0),0)/12;
   return {rows,tr,b:T('b'),fx:T('fx'),tx:T('tx'),pf:T('pf'),n:T('n'),rep}}
@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.29.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -2942,7 +2942,7 @@ function unitMoney(u){const c=nettoCalc([u.propertyId]),r=c.rows.find(x=>x.u.id=
   const rep=(S.repairs||[]).filter(x=>x.unitId===u.id&&(x.date||'').slice(0,7)>=from).reduce((s,x)=>s+(+x.amount||0)-(+x.ins||0),0)/12;
   const fxs=FA.filter(f=>f.unitId===u.id).map(f=>esc(f.title)).concat(r.fs>0.005?['Anteil 1/'+r.nU+' der übrigen']:[]).join(', ');
   return '<div class="h2row" style="margin-top:10px"><h3>Was übrig bleibt</h3></div><div class="kvs unet">'
-    +line('Miete',eur(r.b))
+    +line('Miete',eur(+r.u.rent))+(+r.u.nk>0?line('Nebenkosten-Pauschale',eur(+r.u.nk)):'')
     +line('Fixe Režije'+(fxs?'<small>'+fxs+'</small>':''),m(r.fx),'','fixGo')
     +line('Porez '+pc(c.tr.rate)+' von '+pc(c.tr.base)+' der Miete',m(r.tx),'','taxDlg')
     +line('Rücklage',r.pf?m(r.pf):'–')
@@ -3052,12 +3052,15 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.
 /* ===== 1.29.0: Mietverlauf, Verträge aktuell/früher, Nebenkosten aus dem Vertrag, Fixkosten mit Zeitraum ===== */
 const RH_CM=()=>monthOf(todayISO()),mfmt=ym=>ym&&ym.length>=7?ym.slice(5,7)+'/'+ym.slice(0,4):'';
 function rhList(u){return (u.rents||[]).filter(r=>r&&r.from&&+r.rent>0).sort((a,b)=>a.from.localeCompare(b.from))}
+function nkAt(u,ym){const R=rhList(u);if(!R.length)return +u.nk||0;let v=R[0].nk;R.forEach(r=>{if(r.from<=ym)v=r.nk});return +v||0}
+const uDue=u=>(+u.rent||0)+(+u.nk||0);
+function taxable(t){const u=unitOf(t.unitId),a=t.amount-(+t.dep||0);if(!u)return a;const m=t.forMonth||monthOf(t.date),r=rentAt(u,m),n=nkAt(u,m);return n>0&&r>0?a*r/(r+n):a}
 function rentAt(u,ym){const R=rhList(u);if(!R.length)return +u.rent||0;let v=R[0].rent;R.forEach(r=>{if(r.from<=ym)v=r.rent});return +v||0}
 /* neue Miete ab Monat fm eintragen (alte bleibt für frühere Monate) */
-function rhSet(u,fm,rent,doc){const old=+u.rent||0;let R=rhList(u);if(!R.length&&old>0)R=[{from:u.start||'2000-01',rent:old}];
-  R=R.filter(r=>r.from<fm);if(R.length&&Math.abs(R[R.length-1].rent-rent)<0.005){u.rents=R}else{const e={from:fm,rent};if(doc)e.doc=doc;R.push(e);u.rents=R}
-  u.rent=rentAt(u,RH_CM());return u.rents[u.rents.length-1]}
-{const _r=render;render=function(){try{if(S&&S.units){const cm=RH_CM();S.units.forEach(u=>{if(rhList(u).length)u.rent=rentAt(u,cm)})}}catch(e){}return _r.apply(this,arguments)}}
+function rhSet(u,fm,rent,doc,nk){const old=+u.rent||0,oNk=+u.nk||0;nk=nk==null?oNk:+nk||0;let R=rhList(u);if(!R.length&&old>0)R=[{from:u.start||'2000-01',rent:old,nk:oNk}];
+  R=R.filter(r=>r.from<fm);const L=R[R.length-1];if(L&&Math.abs(L.rent-rent)<0.005&&Math.abs((+L.nk||0)-nk)<0.005){u.rents=R}else{const e={from:fm,rent,nk};if(doc)e.doc=doc;R.push(e);u.rents=R}
+  u.rent=rentAt(u,RH_CM());u.nk=nkAt(u,RH_CM());return u.rents[u.rents.length-1]}
+{const _r=render;render=function(){try{if(S&&S.units){const cm=RH_CM();S.units.forEach(u=>{if(rhList(u).length){u.rent=rentAt(u,cm);u.nk=nkAt(u,cm)}})}}catch(e){}return _r.apply(this,arguments)}}
 
 /* Fixkosten mit Zeitraum */
 function fxOn(f,ym){ym=typeof ym==='string'?ym:RH_CM();return (!f.from||f.from<=ym)&&(!f.to||f.to>=ym)}
@@ -3092,11 +3095,12 @@ function fxApplyChecked(){let n=0;document.querySelectorAll('#modal [data-ctrfx]
 
 /* Miete aus dem Vertrag: neue Miete ab Vertragsbeginn, alte bleibt für frühere Monate */
 var rhNew=null;
-{const _ca=ctrApply;ctrApply=function(unitId,keys){const u=unitOf(unitId),p=docPick.pending,o=p&&p.ctr;const old=u?+u.rent||0:0,pastN=u?(u.past||[]).length:0,R0=u?JSON.stringify(u.rents||[]):'';
+{const _ca=ctrApply;ctrApply=function(unitId,keys){const u=unitOf(unitId),p=docPick.pending,o=p&&p.ctr;const old=u?+u.rent||0:0,oNk=u?+u.nk||0:0,pastN=u?(u.past||[]).length:0,R0=u?JSON.stringify(u.rents||[]):'';
+  const K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);
   const n=_ca.apply(this,arguments);rhNew=null;
-  try{if(u&&o&&o.rent&&Math.abs((+u.rent||0)-old)>0.005){const nw=+u.rent,sm=o.start?o.start.slice(0,7):addMonth(RH_CM(),1);
-      if((u.past||[]).length>pastN||!old){u.rents=[{from:u.start||sm,rent:nw}];rhNew=u.rents[0]}
-      else{u.rents=JSON.parse(R0);u.rent=old;rhNew=rhSet(u,sm,nw)}}
+  try{const nNk=K.includes('nk')&&o&&o.nk?+o.nk:oNk,nw=+u.rent||0;if(u&&o&&(Math.abs(nw-old)>0.005||Math.abs(nNk-oNk)>0.005)){const sm=o.start?o.start.slice(0,7):addMonth(RH_CM(),1);
+      if((u.past||[]).length>pastN||!old){u.rents=[{from:u.start||sm,rent:nw,nk:nNk}];u.nk=nNk;rhNew=u.rents[0]}
+      else{u.rents=JSON.parse(R0);u.rent=old;u.nk=oNk;rhNew=rhSet(u,sm,nw,null,nNk)}}
     if(!keys)fxApplyChecked()}catch(e){}
   return n}}
 function rhLinkDocs(unitId,ids,o){if(!ids.length)return;const D=(S.docs||[]).filter(d=>ids.includes(d.id));D.forEach(d=>{if(o&&o.start)d.cs=o.start;if(o&&o.end)d.ce=o.end});if(rhNew&&!rhNew.doc)rhNew.doc=ids[0];rhNew=null}
@@ -3112,7 +3116,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="ctrOk
 {const _eu=editUnit;editUnit=function(id){_eu.apply(this,arguments);try{const u=id&&unitOf(id),i=$('#f-rent');if(!u||!i)return;const l=i.closest('label'),w=document.createElement('label');w.id='rhfrom';w.hidden=true;
   w.innerHTML='Neue Miete gilt ab<input type="month" id="f-rfrom" value="'+addMonth(RH_CM(),1)+'"><small class="hint">Frühere Monate bleiben bei '+eur(+u.rent||0)+'.</small>';l.after(w);
   i.addEventListener('input',()=>{const v=parseDE(i.value||'0');w.hidden=!(+u.rent>0&&!isNaN(v)&&Math.abs(v-u.rent)>0.005)})}catch(e){}}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act="saveUnit"]');if(!b||!b.dataset.id)return;const u=unitOf(b.dataset.id);if(!u)return;
+document.addEventListener('click',e=>{return;/* ersetzt durch 1.30.0 */const b=null,u=null;
   const old=+u.rent||0,R0=JSON.stringify(u.rents||[]),fm=($('#f-rfrom')||{}).value||'',w=$('#rhfrom'),nwIn=parseDE(($('#f-rent')||{}).value||'');
   setTimeout(()=>{try{const nw=isNaN(nwIn)?0:nwIn;if(!old||Math.abs(nw-old)<0.005||!w||w.hidden)return;u.rents=JSON.parse(R0);u.rent=old;const sm=fm||addMonth(RH_CM(),1);rhSet(u,sm,nw);save();render();
     toast(sm>RH_CM()?'Neue Miete '+eur(nw)+' gilt ab '+mfmt(sm)+'.':'Miete '+eur(nw)+' gilt seit '+mfmt(sm)+'.')}catch(x){}},0)},true);
@@ -3121,13 +3125,30 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="saveU
 function rhSection(u){const R=rhList(u);if(R.length<2)return '';const cm=RH_CM();
   return '<div class="h2row" style="margin-top:10px"><h3>Mietverlauf</h3></div><div class="elist kvs">'+R.slice().reverse().map((r,j)=>{const i=R.length-1-j,nx=R[i+1];
     const lab=r.from>cm?'ab '+mfmt(r.from)+' (geplant)':nx?mfmt(r.from)+' bis '+mfmt(addMonth(nx.from,-1)):'seit '+mfmt(r.from);
-    return '<div class="erow"><span><button class="lnk" data-act="rhEdit" data-u="'+u.id+'" data-i="'+i+'">'+eur(r.rent)+'</button><small>'+lab+(r.from<=cm&&!nx?' · <b class="pos">aktuell</b>':'')+'</small></span>'+(r.doc&&(S.docs||[]).some(d=>d.id===r.doc)?'<button class="small" data-act="docOpen" data-id="'+r.doc+'">Vertrag</button>':'')+'</div>'}).join('')+'</div>'}
+    return '<div class="erow"><span><button class="lnk" data-act="rhEdit" data-u="'+u.id+'" data-i="'+i+'">'+eur(r.rent)+(+r.nk>0?' + '+eur(r.nk)+' NK':'')+'</button><small>'+lab+(r.from<=cm&&!nx?' · <b class="pos">aktuell</b>':'')+'</small></span>'+(r.doc&&(S.docs||[]).some(d=>d.id===r.doc)?'<button class="small" data-act="docOpen" data-id="'+r.doc+'">Vertrag</button>':'')+'</div>'}).join('')+'</div>'}
 {const _dsec=docSection;docSection=function(u){let h='';try{h=rhSection(u)}catch(e){}return h+_dsec.apply(this,arguments)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="rh"]');if(!b)return;const a=b.dataset.act;
   if(a==='rhEdit'){const u=unitOf(b.dataset.u),R=u&&rhList(u),r=R&&R[+b.dataset.i];if(!r)return;
-    modal('<h3>Miete bearbeiten</h3><div class="grid2"><label>Miete / Monat (€)<input id="f-rhr" inputmode="decimal" value="'+String(r.rent).replace('.',',')+'"></label><label>Gilt ab<input type="month" id="f-rhf" value="'+esc(r.from)+'"></label></div><div class="mact">'+(R.length>1?'<button class="danger" data-act="rhDel" data-u="'+u.id+'" data-i="'+b.dataset.i+'">Löschen</button>':'')+'<button data-act="rhBack" data-u="'+u.id+'">Abbrechen</button><button class="primary" data-act="rhSave" data-u="'+u.id+'" data-i="'+b.dataset.i+'">Speichern</button></div>')}
+    modal('<h3>Miete bearbeiten</h3><div class="grid2"><label>Miete / Monat (€)<input id="f-rhr" inputmode="decimal" value="'+String(r.rent).replace('.',',')+'"></label><label>Nebenkosten / Monat (€)<input id="f-rhn" inputmode="decimal" value="'+(+r.nk?String(r.nk).replace('.',','):'')+'"></label><label>Gilt ab<input type="month" id="f-rhf" value="'+esc(r.from)+'"></label></div><div class="mact">'+(R.length>1?'<button class="danger" data-act="rhDel" data-u="'+u.id+'" data-i="'+b.dataset.i+'">Löschen</button>':'')+'<button data-act="rhBack" data-u="'+u.id+'">Abbrechen</button><button class="primary" data-act="rhSave" data-u="'+u.id+'" data-i="'+b.dataset.i+'">Speichern</button></div>')}
   else if(a==='rhSave'||a==='rhDel'){const u=unitOf(b.dataset.u),R=u&&rhList(u),i=+b.dataset.i;if(!R||!R[i])return;
-    if(a==='rhSave'){const v=parseDE($('#f-rhr').value),f=$('#f-rhf').value;if(isNaN(v)||v<=0||!f){toast('Bitte Miete und Monat eingeben.');return}R[i].rent=v;R[i].from=f}else R.splice(i,1);
-    u.rents=R;u.rent=rentAt(u,RH_CM());save();closeModal();render();unitDetail(u.id)}
+    if(a==='rhSave'){const v=parseDE($('#f-rhr').value),f=$('#f-rhf').value;if(isNaN(v)||v<=0||!f){toast('Bitte Miete und Monat eingeben.');return}R[i].rent=v;R[i].from=f;const k=parseDE(($('#f-rhn')||{}).value||'0');R[i].nk=isNaN(k)?0:k}else R.splice(i,1);
+    u.rents=R;u.rent=rentAt(u,RH_CM());u.nk=nkAt(u,RH_CM());save();closeModal();render();unitDetail(u.id)}
   else if(a==='rhBack'){closeModal();unitDetail(b.dataset.u)}});
 I18N.push(['Mietverlauf','Rent history','Povijest najamnine'],['Miete bearbeiten','Edit rent','Uredi najamninu'],['Neue Miete gilt ab','New rent applies from','Nova najamnina vrijedi od'],['aktuell','current','aktualno'],['früher · ','earlier · ','ranije · '],['Gilt ab (leer = schon immer)','Applies from (empty = always)','Vrijedi od (prazno = oduvijek)'],['Gilt bis (leer = weiterhin)','Applies until (empty = ongoing)','Vrijedi do (prazno = i dalje)'],['Kosten, die laut Vertrag der Mieter zahlt','Costs the tenant pays under the contract','Troškovi koje prema ugovoru plaća najmoprimac']);
+
+/* ===== 1.30.0: Nebenkosten-Pauschale je Einheit (Zahlung = Miete + Pauschale, Porez nur auf die Miete) ===== */
+CTR_F.splice(2,0,['nk','Nebenkosten / Monat',v=>eur(v)]);
+{const _co=ctrOld;ctrOld=function(u,k){return k==='nk'?(+u.nk||''):_co.apply(this,arguments)}}
+{const _cp2=ctrParse;ctrParse=function(text){const o=_cp2.apply(this,arguments);try{const F=String(text||'').replace(/\s+/g,' ');
+  const v=ctrMoney(F,'pau[sš]al\\w*\\s+(?:za\\s+|für\\s+)?(?:re[zž]ij|tro[sš]k|nebenkost|betriebskost)\\w*|mjese[cč]n\\w*\\s+re[zž]ij\\w*|re[zž]ij\\w*|nebenkosten\\w*|betriebskosten\\w*|nebenkostenvorauszahlung|utilities|service\\s+charges?');
+  if(v&&v!==o.rent&&v!==o.deposit)o.nk=v}catch(e){}return o}}
+{const _eu2=editUnit;editUnit=function(id){_eu2.apply(this,arguments);try{const i=$('#f-rent');if(!i)return;const u=id?unitOf(id):null,l=i.closest('label'),w=document.createElement('label');
+  w.innerHTML='Nebenkosten-Pauschale / Monat (€)<input id="f-nk" inputmode="decimal" value="'+(u&&+u.nk?String(u.nk).replace('.',','):'')+'" placeholder="leer = keine"><small class="hint">Zahlt der Mieter z. B. 1.000 € Miete + 400 € Nebenkosten, trägst du hier 400 ein. Erwartet werden dann 1.400 €, die Porez rechnet nur mit der Miete.</small>';l.after(w);
+  const f=$('#rhfrom'),n=$('#f-nk');if(f&&u){w.after(f);const chk=()=>{const r=parseDE(i.value||'0'),k=parseDE(n.value||'0');f.hidden=!(+u.rent>0&&((!isNaN(r)&&Math.abs(r-u.rent)>0.005)||(!isNaN(k)&&Math.abs(k-(+u.nk||0))>0.005)))};i.addEventListener('input',chk);n.addEventListener('input',chk)}}catch(e){}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="saveUnit"]');if(!b)return;const id=b.dataset.id,u=id?unitOf(id):null,nkIn=parseDE(($('#f-nk')||{}).value||'0'),nk=isNaN(nkIn)?0:Math.max(0,nkIn);
+  if(!u){const n0=S.units.length;setTimeout(()=>{try{if(S.units.length>n0&&nk){S.units[S.units.length-1].nk=nk;save();render()}}catch(x){}},0);return}
+  const old=+u.rent||0,oNk=+u.nk||0,R0=JSON.stringify(u.rents||[]),fm=($('#f-rfrom')||{}).value||'',rIn=parseDE(($('#f-rent')||{}).value||'');
+  setTimeout(()=>{try{const nw=isNaN(rIn)?old:rIn;if(Math.abs(nw-old)<0.005&&Math.abs(nk-oNk)<0.005)return;
+    if(!old){u.nk=nk;save();render();return}
+    u.rents=JSON.parse(R0);u.rent=old;u.nk=oNk;const sm=fm||addMonth(RH_CM(),1);rhSet(u,sm,nw,null,nk);save();render();
+    toast((sm>RH_CM()?'Gilt ab ':'Gilt seit ')+mfmt(sm)+': '+eur(nw)+(nk?' + '+eur(nk)+' Nebenkosten':'')+'.')}catch(x){}},5)},true);
