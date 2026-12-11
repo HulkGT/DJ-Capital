@@ -225,7 +225,8 @@ const ICON={
  pay:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h4"/></svg>',
  bill:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg>'};
 /* ---------- Berechnungen ---------- */
-const accValue=a=>{const h=(a.history||[]).slice().sort((x,y)=>x.date.localeCompare(y.date));return h.length?h[h.length-1]:null};
+const accPendL=(a,d)=>S.txs.filter(t=>t.src==='manual'&&!t.ebid&&t.accountId&&t.accountId===a.id&&t.type!=='ignore'&&t.date>=(d||''));
+const accValue=a=>{const h=(a.history||[]).slice().sort((x,y)=>x.date.localeCompare(y.date)),l=h.length?h[h.length-1]:null,P=accPendL(a,l&&l.date);if(!P.length)return l;const ps=Math.round(P.reduce((s,t)=>s+t.amount,0)*100)/100;return {date:l?l.date:todayISO(),value:(l?l.value:0)+ps,pend:ps}};
 const accValueAt=(a,d)=>{let v=0;(a.history||[]).forEach(h=>{if(h.date<=d)v=h.value});const f=(a.history||[]).filter(h=>h.date<=d).sort((x,y)=>x.date.localeCompare(y.date));return f.length?f[f.length-1].value:0};
 const propTotal=()=>0;
 const accTotal=()=>accsVis().reduce((s,a)=>s+((accValue(a)||{}).value||0),0);
@@ -643,7 +644,7 @@ function assignSelect(t){
 function txCard(t){
   const extra=t.type==='expense'&&(immoOn()||t.propertyId)?'<select data-tx="'+t.id+'" data-f="propertyId" aria-label="Wofür"><option value="">Privat</option>'+S.props.map(p=>'<option value="'+p.id+'"'+sel(p.id===t.propertyId)+'>Immobilie: '+esc(p.name)+'</option>').join('')+'</select>':'';
   const acc=accOf(t.accountId);
-  return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+(t.type==='rent'&&+t.dep?' · <b>davon Kaution '+eur(t.dep)+'</b>':'')+'</small></div><div class="txa">'+assignSelect(t)+extra+'</div></div>';
+  return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+(t.type==='rent'&&+t.dep?' · <b>davon Kaution '+eur(t.dep)+'</b>':'')+'</small></div><div class="txa">'+assignSelect(t)+extra+(t.src==='manual'&&!t.ebid?'<select data-tx="'+t.id+'" data-f="accountId" aria-label="Konto"><option value="">Bar / ohne Konto</option>'+(S.accounts||[]).map(a=>'<option value="'+a.id+'"'+sel(a.id===t.accountId)+'>Konto: '+esc(a.name)+'</option>').join('')+'</select>':'')+'</div></div>';
 }
 function filtered(){const q=nrm(ui.q);return S.txs.filter(t=>(ui.filter==='all'||t.type===ui.filter||(ui.filter==='income'&&t.type==='rent'))&&(!q||nrm(t.name+' '+t.purpose+' '+t.amount+' '+(t.category||'')).includes(q))).sort((a,b)=>b.date.localeCompare(a.date))}
 function txList(){const all=filtered(),l=all.slice(0,ui.limit);if(!all.length)return '<div class="empty">'+(ui.filter==='open'?'Alles zugeordnet.':'Keine Umsätze gefunden.')+'</div>';return l.map(txCard).join('')+(all.length>l.length?'<button class="more" data-act="showMore">Mehr anzeigen ('+(all.length-l.length)+')</button>':'')}
@@ -798,7 +799,7 @@ function vKonten(){
   const groups=Object.keys(ACC_TYPES).map(k=>[k,accsVis().filter(a=>(a.type||'sonst')===k)]).filter(g=>g[1].length);
   return '<div class="h2row"><h2>Konten</h2><button class="primary" data-act="addAcc">+ Konto</button></div>'
   +'<div class="kline"><span>Guthaben gesamt</span><b class="num">'+eur(Math.round(accTotal()))+'</b></div>'+(creditTotal()>0?'<div class="kline"><span>Kredite</span><b class="num neg">−'+eur(Math.round(creditTotal()))+'</b></div><div class="kline"><span>Netto</span><b class="num">'+eur(Math.round(accTotal()-creditTotal()))+'</b></div>':'')
-  +(groups.length?groups.map(([k,l])=>'<section class="group"><h3 class="gt">'+ACC_TYPES[k]+'</h3><div class="list" data-sort="accounts">'+l.map(a=>{const v=accValue(a);return '<button class="item bk" style="'+bankStyle(a)[1]+'" data-act="acc" data-id="'+a.id+'"><span class="blg" style="'+bankStyle(a)[2]+'">'+bankStyle(a)[0]+'</span><span class="it"><strong>'+esc(a.name)+'</strong><small>'+(v?'Stand '+dfmt(v.date):'Noch kein Stand')+'</small></span><span class="ir"><span class="num big">'+eur(v?v.value:0)+'</span></span></button>'}).join('')+'</div></section>').join(''):'<div class="empty">Noch kein Konto angelegt.</div>')
+  +(groups.length?groups.map(([k,l])=>'<section class="group"><h3 class="gt">'+ACC_TYPES[k]+'</h3><div class="list" data-sort="accounts">'+l.map(a=>{const v=accValue(a);return '<button class="item bk" style="'+bankStyle(a)[1]+'" data-act="acc" data-id="'+a.id+'"><span class="blg" style="'+bankStyle(a)[2]+'">'+bankStyle(a)[0]+'</span><span class="it"><strong>'+esc(a.name)+'</strong><small>'+(v?'Stand '+dfmt(v.date)+(v.pend?' · inkl. '+eur(v.pend)+' von Hand, Bank hat noch nicht bestätigt':''):'Noch kein Stand')+'</small></span><span class="ir"><span class="num big">'+eur(v?v.value:0)+'</span></span></button>'}).join('')+'</div></section>').join(''):'<div class="empty">Noch kein Konto angelegt.</div>')
   +creditSection()+loanSection()
   +'<p class="hint">'+(S.bank&&S.bank.conns&&S.bank.conns.length?'Kontostände verbundener Banken kommen automatisch. Andere Konten antippen und den Stand eintragen.':'Tippe auf ein Konto, um den aktuellen Stand einzutragen.')+'<br><span>'+(S.accounts.length>1?'Zum Sortieren lange gedrückt halten und ziehen.':'')+'</span></p>';
 }
@@ -922,7 +923,7 @@ function editUnit(id){
 }
 function manualDlg(kind){
   const cats=kind==='income'?S.icats:S.cats;
-  modal('<h3>'+(kind==='income'?'Einnahme':'Ausgabe')+' eintragen</h3><div class="grid2"><label>Datum<input id="f-date" type="date" value="'+todayISO()+'"></label><label>Betrag (€)<input id="f-amt" inputmode="decimal" placeholder="z. B. 120,00"></label><label>Kategorie<select id="f-ecat">'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label>'+(kind==='income'||!immoOn()?'':'<label>Wofür<select id="f-eprop"><option value="">Privat</option>'+S.props.map(p=>'<option value="'+p.id+'">Immobilie: '+esc(p.name)+'</option>').join('')+'</select></label>')+'</div><label>Beschreibung<input id="f-desc"></label><div class="mact"><button data-act="close">Abbrechen</button><button class="primary" data-act="saveManual" data-v="'+kind+'">Speichern</button></div>');
+  modal('<h3>'+(kind==='income'?'Einnahme':'Ausgabe')+' eintragen</h3><div class="grid2"><label>Datum<input id="f-date" type="date" value="'+todayISO()+'"></label><label>Betrag (€)<input id="f-amt" inputmode="decimal" placeholder="z. B. 120,00"></label><label>Kategorie<select id="f-ecat">'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label>'+(kind==='income'||!immoOn()?'':'<label>Wofür<select id="f-eprop"><option value="">Privat</option>'+S.props.map(p=>'<option value="'+p.id+'">Immobilie: '+esc(p.name)+'</option>').join('')+'</select></label>')+'</div><label>Auf welches Konto?<select id="f-macc"><option value="">Bar / ohne Konto</option>'+(S.accounts||[]).map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('')+'</select></label><p class="hint">Wählst du ein Konto, zählt der Betrag sofort im Kontostand mit. Kommt die Buchung später über die Bank, legt die App beide zusammen.</p><label>Beschreibung<input id="f-desc"></label><div class="mact"><button data-act="close">Abbrechen</button><button class="primary" data-act="saveManual" data-v="'+kind+'">Speichern</button></div>');
 }
 /* ---------- PDF ---------- */
 const PDFJS='./lib/';
@@ -1072,7 +1073,8 @@ function doImport(){
   const acc=$('#f-iacc').value;ui.lastAcc=acc;const list=impList(),ex=keyCounts(),ea=altCounts(),sa={},seen={};let added=0,dup=0,auto=0;
   const bused=new Set();
   for(const t of list){const k=txKey(t),ak=altKey(t);seen[k]=(seen[k]||0)+1;sa[ak]=(sa[ak]||0)+1;if((ex[k]||0)>=seen[k]||(t.purpose&&(ea[ak]||0)>=sa[ak])){dup++;continue}
-    {const m=typeof bkFuzzy==='function'&&bkFuzzy(acc,t.amount,t.date,bused,y=>!!y.ebid&&!y.pdfMatched);if(m){bused.add(m.id);m.pdfMatched=1;dup++;continue}}
+    {const m=typeof bkFuzzy==='function'&&bkFuzzy(acc,t.amount,t.date,bused,y=>!!y.ebid&&!y.pdfMatched);if(m){bused.add(m.id);m.pdfMatched=1;dup++;continue}
+     const mm=acc&&bkFuzzy(acc,t.amount,t.date,bused,y=>y.src==='manual'&&!y.ebid);if(mm){bused.add(mm.id);manMerge(mm,t,'');dup++;continue}}
     const tx={id:uid(),key:k,date:t.date,amount:t.amount,name:t.name,iban:t.iban,purpose:t.purpose,type:'open',unitId:'',propertyId:'',category:'',forMonth:'',accountId:acc};
     if(autoAssign2(tx)){auto++;if(tx.type==='rent')dedupeExcel(tx)}S.txs.push(tx);added++}
   const sb=$('#f-setbal');if(imp.pdf&&sb&&sb.checked&&acc&&imp.pdf.end){const ac=accOf(acc),d=imp.pdf.end.date||todayISO();balPut(ac,d,imp.pdf.end.value,true)}
@@ -1099,7 +1101,7 @@ document.addEventListener('click',e=>{
   case 'acc':accDetail(id);return;case 'addAcc':editAcc();return;case 'editAcc':editAcc(id);return;
   case 'addManual':manualDlg(b.dataset.v);return;
   case 'saveManual':{const amt=parseDE($('#f-amt').value);if(isNaN(amt)||amt===0){toast('Bitte einen Betrag eingeben.');return}const inc=b.dataset.v==='income';
-    S.txs.push({id:uid(),date:$('#f-date').value||todayISO(),amount:inc?Math.abs(amt):-Math.abs(amt),name:'Von Hand',purpose:$('#f-desc').value.trim(),iban:'',type:inc?'income':'expense',category:$('#f-ecat').value,propertyId:inc?'':$('#f-eprop').value,unitId:'',forMonth:'',src:'manual'});closeModal();go();toast('Gespeichert.');return}
+    S.txs.push({id:uid(),date:$('#f-date').value||todayISO(),amount:inc?Math.abs(amt):-Math.abs(amt),name:'Von Hand',purpose:$('#f-desc').value.trim(),iban:'',type:inc?'income':'expense',category:$('#f-ecat').value,propertyId:inc?'':$('#f-eprop').value,unitId:'',forMonth:'',src:'manual',accountId:($('#f-macc')||{}).value||''});closeModal();go();toast('Gespeichert.');return}
   case 'saveAcc':{const name=$('#f-aname').value.trim();if(!name){toast('Bitte einen Namen eingeben.');return}
     const v={name,type:$('#f-atype').value,area:$('#f-aarea').value,note:$('#f-anote').value.trim(),iban:normIban($('#f-aiban').value)};
     if(id)Object.assign(accOf(id),v);else{const x=Object.assign({id:uid(),history:[]},v);const val=parseDE($('#f-aval').value);if(!isNaN(val))x.history.push({date:todayISO(),value:val});S.accounts.push(x)}
@@ -1484,7 +1486,7 @@ function bkIngest(a,txs,bals,T){let added=0,auto=0,dup=0;const used=new Set();
       if(tw){used.add(tw.id);dup++;continue}
       const cx=t.name&&S.txs.find(y=>!used.has(y.id)&&(y.accountId||'')!==(a.accId||'')&&y.type!=='ignore'&&y.date===t.date&&Math.abs(y.amount-t.amount)<0.005&&(!y.ebid||!incIds.has(y.ebid))&&nameSim(y.name,t.name));
       if(cx){used.add(cx.id);dup++;continue}}
-    const m=bkFuzzy(a.accId,t.amount,t.date,used,y=>!y.ebid);if(m){used.add(m.id);m.ebid=t.ebid;dup++;continue}
+    const m=bkFuzzy(a.accId,t.amount,t.date,used,y=>!y.ebid);if(m){used.add(m.id);if(m.src==='manual')manMerge(m,t,t.ebid);else m.ebid=t.ebid;dup++;continue}
     const tx={id:uid(),key:txKey(t),ebid:t.ebid,src:'bank',date:t.date,amount:t.amount,name:t.name,iban:t.iban,purpose:t.purpose,type:'open',unitId:'',propertyId:'',category:'',forMonth:'',accountId:a.accId};
     if(autoAssign2(tx)){auto++;if(tx.type==='rent')dedupeExcel(tx)}S.txs.push(tx);added++}
   const L=bals||[];const pick=BK_BAL.map(k=>L.find(z=>z.balance_type===k)).find(Boolean)||L[0];
@@ -1529,7 +1531,9 @@ function bkSchedInfo(){if(!loggedIn()||!acct.bank||!bk().conns.length)return '';
     +errs.map(c=>'<p class="hint neg">'+esc(c.aspsp.name)+': '+(c.lastErr==='NETWORK'?'Beim letzten Abruf brach die Verbindung zum Server ab.':'Beim letzten Abruf kam ein Fehler von der Bank ('+esc(c.lastErr)+(c.lastMsg?': '+esc(c.lastMsg):'')+'). Meist ist das vorübergehend.')+'</p>').join('')
     +(bkSched.active?'<button class="small" data-act="bkRun">Jetzt abrufen</button>':'')+'</section>'}
 function bkFuzzy(accId,amount,date,used,pred){const d0=Date.parse(date);
-  return S.txs.find(t=>!used.has(t.id)&&pred(t)&&(t.accountId||'')===(accId||'')&&Math.abs(t.amount-amount)<0.005&&Math.abs(Date.parse(t.date)-d0)<=3*864e5)}
+  return S.txs.find(t=>!used.has(t.id)&&pred(t)&&(t.accountId||'')===(accId||'')&&Math.abs(t.amount-amount)<0.005&&Math.abs(Date.parse(t.date)-d0)<=(t.src==='manual'?10:3)*864e5)}
+/* 1.28.0: Eintrag von Hand mit echter Bankbuchung zusammenlegen, Zuordnung bleibt */
+function manMerge(m,t,ebid){m.date=t.date;m.name=t.name||m.name;m.iban=t.iban||m.iban;if(t.purpose)m.purpose=t.purpose+(m.purpose&&m.purpose!==t.purpose?' · '+m.purpose:'');m.key=txKey(m);m.src=ebid?'bank':'import';if(ebid)m.ebid=ebid;m.merged=1}
 function bkMap(x){const deb=x.credit_debit_indicator==='DBIT';let amt=Math.abs(parseFloat(x.transaction_amount&&x.transaction_amount.amount)||0);if(deb)amt=-amt;
   const cp=deb?x.creditor:x.debtor,cpa=deb?x.creditor_account:x.debtor_account;
   const purpose=(Array.isArray(x.remittance_information)?x.remittance_information.join(' '):String(x.remittance_information||'')).replace(/\s+/g,' ').trim();
@@ -2674,7 +2678,7 @@ function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==
   const inc=L.filter(isUms).reduce((s,t)=>s+t.amount,0),other=L.filter(t=>t.amount>0&&!isUms(t)).reduce((s,t)=>s+t.amount,0),out=-L.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0),DUP=txDupPairs();
   const qs='<div class="mbar"><button class="ic" data-act="fqStep" data-v="-4" aria-label="Vorjahr">‹</button><strong>'+y+'</strong><button class="ic" data-act="fqStep" data-v="4" aria-label="Nächstes Jahr">›</button></div>'
     +'<div class="qseg">'+[1,2,3,4].map(i=>'<button data-act="fqSet" data-v="'+y+'-Q'+i+'"'+(i===n?' class="on" aria-pressed="true"':'')+'>Q'+i+'</button>').join('')+'<button data-act="fqSet" data-v="'+y+'-J"'+(YR?' class="on" aria-pressed="true"':'')+'>Jahr</button></div>';
-  const acc=FA.length?'<div class="list">'+FA.map(a=>{const v=accValue(a);return '<button class="item bk" style="'+bankStyle(a)[1]+'" data-act="acc" data-id="'+a.id+'"><span class="blg" style="'+bankStyle(a)[2]+'">'+bankStyle(a)[0]+'</span><span class="it"><strong>'+esc(a.name)+'</strong><small>'+(v?'Stand '+dfmt(v.date):'Noch kein Stand')+' · Monate antippen für Umsätze</small></span><span class="ir"><span class="num big">'+eur(v?v.value:0)+'</span></span></button>'}).join('')+'</div>'
+  const acc=FA.length?'<div class="list">'+FA.map(a=>{const v=accValue(a);return '<button class="item bk" style="'+bankStyle(a)[1]+'" data-act="acc" data-id="'+a.id+'"><span class="blg" style="'+bankStyle(a)[2]+'">'+bankStyle(a)[0]+'</span><span class="it"><strong>'+esc(a.name)+'</strong><small>'+(v?'Stand '+dfmt(v.date)+(v.pend?' · inkl. '+eur(v.pend)+' von Hand, Bank hat noch nicht bestätigt':''):'Noch kein Stand')+' · Monate antippen für Umsätze</small></span><span class="ir"><span class="num big">'+eur(v?v.value:0)+'</span></span></button>'}).join('')+'</div>'
     :'<div class="empty">Noch kein Firmenkonto. Öffne unter <a class="lnk" href="#konten">Konten</a> dein Geschäftskonto, tippe auf Bearbeiten und stelle den Bereich auf „Firma“.</div>';
   /* Ausgangsrechnungen: nur Nummer, Datum, Betrag – keine Kundennamen */
   const outInv=L.filter(isUms).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>{const N=invNumbers((t.purpose||'')+' '+(t.name||''));return '<div class="erow"><span><b>'+(N.length?'RN '+esc(N.join(', ')):'Zahlungseingang')+'</b><small>bezahlt am '+dfmt(t.date)+(N.length?'':' · ohne Rechnungsnummer')+'</small></span><span class="num pos">'+eur(t.amount)+'</span></div>'}).join('');
@@ -2849,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.27.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.28.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3033,3 +3037,6 @@ async function ctrFolderSave(fresh){const files=ctrFolderAsk.files||[];if(!files
   try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Mietvertrag'});return}}catch(e){if(e&&e.name==='AbortError')return}
   files.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name||'Vertrag.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});toast('Datei wurde heruntergeladen.')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="ctrDirYes"],[data-act="ctrDirNew"]');if(b)ctrFolderSave(b.dataset.act==='ctrDirNew')});
+
+/* 1.28.0: Konto bei Eintrag von Hand nachträglich wählen */
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.tx&&t.dataset.f==='accountId'){setTimeout(()=>{render();toast(t.value?'Zählt jetzt im Kontostand mit, bis die Bank die Buchung liefert.':'Ohne Konto, zählt nicht im Kontostand.')},0)}});
