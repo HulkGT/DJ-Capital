@@ -2849,7 +2849,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.26.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.27.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3014,3 +3014,22 @@ async function bkRun(manual){if(bkRunBusy)return;bkRunBusy=true;if(manual)toast(
   catch(e){if(manual)toast(e.code==='NOT_FOUND'||e.code==='NO_SCHED'?'Der Server ist noch nicht aktualisiert.':'Abruf fehlgeschlagen: '+bkErrText(e),7000)}
   finally{bkRunBusy=false}}
 document.addEventListener('click',e=>{if(e.target.closest('[data-act="bkRun"]'))bkRun(true)});
+
+/* ===== 1.27.0: Vertrag nach dem Hochladen auch im eigenen Ordner speichern ===== */
+{const _docSave=docSave;docSave=async function(){const p=docPick.pending,files=p?p.files.slice():[],before=(S.docs||[]).length;await _docSave.apply(this,arguments);if((S.docs||[]).length>before&&files.length)ctrFolderAsk(files)}}
+async function ctrDir(){try{return await idbGet(KV,'ctr-dir')}catch(e){return null}}
+async function ctrFolderAsk(files){ctrFolderAsk.files=files;const h=window.showDirectoryPicker?await ctrDir():null;
+  modal('<h3>Auch im Ordner speichern?</h3><p class="hint">'+(window.showDirectoryPicker?(h?'Der Vertrag wird zusätzlich in deinem Ordner „'+esc(h.name)+'“ auf diesem PC gespeichert.':'Beim ersten Mal wählst du den Ordner einmal aus, zum Beispiel „Najam Ugovori Pula“. Danach speichert die App direkt dorthin.'):'Es öffnet sich das Teilen-Menü. Wähle Google Drive und dort den Ordner „Najam Ugovori Pula“.')+'</p>'
+    +'<div class="mact">'+(h?'<button data-act="ctrDirNew">Anderen Ordner</button>':'')+'<button data-act="close">Nein</button><button class="primary" data-act="ctrDirYes">Ja</button></div>')}
+async function ctrFolderSave(fresh){const files=ctrFolderAsk.files||[];if(!files.length)return;closeModal();
+  if(window.showDirectoryPicker){try{let h=fresh?null:await ctrDir();
+      if(h){let st=await h.queryPermission({mode:'readwrite'});if(st!=='granted')st=await h.requestPermission({mode:'readwrite'});if(st!=='granted')h=null}
+      if(!h){h=await showDirectoryPicker({id:'djc-vertraege',mode:'readwrite',startIn:'documents'});try{await idbSet(KV,'ctr-dir',h)}catch(e){}}
+      for(const f of files){let name=f.name||'Vertrag.pdf',i=1;const m=name.match(/^(.*?)(\.[^.]*)?$/);
+        while(true){try{await h.getFileHandle(name);i++;name=m[1]+' ('+i+')'+(m[2]||'')}catch(e){break}}
+        const fh=await h.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(f);await w.close()}
+      toast(files.length===1?'Auch im Ordner „'+h.name+'“ gespeichert.':files.length+' Dateien im Ordner „'+h.name+'“ gespeichert.')}
+    catch(e){if(e&&e.name==='AbortError')return;toast('Speichern im Ordner hat nicht geklappt.')}return}
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:'Mietvertrag'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  files.forEach(f=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name||'Vertrag.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});toast('Datei wurde heruntergeladen.')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="ctrDirYes"],[data-act="ctrDirNew"]');if(b)ctrFolderSave(b.dataset.act==='ctrDirNew')});
