@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.28.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.28.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3040,3 +3040,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="ctrDi
 
 /* 1.28.0: Konto bei Eintrag von Hand nachträglich wählen */
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.tx&&t.dataset.f==='accountId'){setTimeout(()=>{render();toast(t.value?'Zählt jetzt im Kontostand mit, bis die Bank die Buchung liefert.':'Ohne Konto, zählt nicht im Kontostand.')},0)}});
+/* ===== 1.28.1: Krankenkasse/Kindergeld/Steuererstattung einheitlich; Firma-Einnahmen außerhalb des Firmenkontos sichtbar ===== */
+/* Krankenkasse und Kindergeld vor allgemeinem „Erstattung“ prüfen (AOK-Erstattung ist keine Steuererstattung) */
+{const pri=x=>x[1]==='Krankenkasse'?0:x[1]==='Kindergeld'?1:2;const cp=IDICT.map((x,i)=>[x,i]).sort((a,b)=>pri(a[0])-pri(b[0])||a[1]-b[1]).map(x=>x[0]);IDICT.length=0;cp.forEach(x=>IDICT.push(x))}
+{const _r=render;render=function(){try{if(S&&S.settings&&S.txs&&!S.settings.mig1281){S.settings.mig1281=1;let ch=0;S.learn=S.learn||{};
+  S.txs.forEach(t=>{if(t.type!=='income'||!(t.amount>0)||(t.category&&!['Sonstige Einnahmen','Steuererstattung','Erstattung'].includes(t.category)))return;const h=nrm((t.name||'')+' '+(t.purpose||''));const m=IDICT.find(([re])=>re.test(h));if(!m||m[1]===t.category)return;if(t.category&&t.category!=='Sonstige Einnahmen'&&!['Krankenkasse','Kindergeld'].includes(m[1]))return;
+    if(!S.icats.includes(m[1]))S.icats.push(m[1]);t.category=m[1];ch++;const k=learnKey(t);if(k&&S.learn[k]&&S.learn[k].t==='income')S.learn[k].c=m[1]});
+  save();if(ch)setTimeout(()=>toast(ch===1?'1 Einnahme neu einsortiert (z. B. Krankenkasse).':ch+' Einnahmen neu einsortiert (z. B. Krankenkasse).'),1400)}}catch(e){}return _r.apply(this,arguments)}}
+{const _ts=txSource;txSource=function(t){const k=_ts(t);try{if(k==='Firma'&&t.type==='income'&&accArea(accOf(t.accountId))!=='firma')return 'Firma · nicht vom Firmenkonto'}catch(e){}return k}}
