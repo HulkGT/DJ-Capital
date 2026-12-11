@@ -2235,7 +2235,7 @@ function vAkte(){
       +'<span class="akg"><span><i>Kaution</i><b class="num">'+(u.deposit?eur(+u.deposit):'–')+'</b>'+(u.depNote?'<em>'+esc(u.depNote)+'</em>':'')+'</span>'
       +'<span><i>'+(u.end?'Auszug':'Vertrag bis')+'</i><b>'+(ce?dfmt(ce):'–')+'</b>'+(u.end&&u.cancel?'<em>gekündigt von '+(u.cancel.by==='ich'?'dir':u.cancel.by==='beide'?'beiden':'Mieter')+(u.cancel.date?' am '+dfmt(u.cancel.date):'')+'</em>':ce&&+u.renew?'<em>danach + '+(+u.renew)+' Monate</em>':'')+'</span>'
       +'<span><i>Kündigen bis</i><b>'+(k?dfmt(k):'–')+'</b>'+(+u.noticeMonths?'<em>Frist '+(+u.noticeMonths)+' Monate</em>':'')+'</span>'
-      +'<span><i>Beglaubigt</i><b>'+(u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'offen')+'</b></span></span>'+((u.past||[]).length?'<small class="akpast">Vorher: '+u.past.slice(-2).reverse().map(x=>esc(x.tenant)+(x.end?' bis '+monthLabel(x.end):'')).join(' · ')+'</small>':'')+'</button><span class="akbtns">'+(cd?'<button class="small" data-act="docOpen" data-id="'+cd.id+'">Vertrag öffnen</button>':'')+'<button class="small" data-act="cancelDlg" data-id="'+u.id+'">'+(u.end?'Kündigung ändern':'Gekündigt')+'</button></span></div>'}).join('')
+      +'<span><i>Beglaubigt</i><b>'+(u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'offen')+'</b></span></span>'+((u.past||[]).length?'<small class="akpast">Vorher: '+u.past.slice(-2).reverse().map(x=>esc(x.tenant)+(x.end?' bis '+monthLabel(x.end):'')).join(' · ')+'</small>':'')+'</button><span class="akbtns">'+(dc.filter(isCtrDoc).map((d,i)=>'<button class="small" data-act="docOpen" data-id="'+d.id+'">'+(/aneks|anhang|nachtrag|verl[äa]nger/i.test(d.title+' '+d.name)?'Aneks':'Vertrag')+' '+String((d.cs||d.date||'')).slice(0,4)+(i?'':' (aktuell)')+'</button>').join('')||(cd?'<button class="small" data-act="docOpen" data-id="'+cd.id+'">Vertrag öffnen</button>':''))+'<button class="small" data-act="cancelDlg" data-id="'+u.id+'">'+(u.end?'Kündigung ändern':'Gekündigt')+'</button></span></div>'}).join('')
     :'<div class="empty sm">Noch keine Einheit in diesem Objekt.</div>';
   /* Fixe Nebenkosten */
   const F=(S.fixcosts||[]).filter(f=>f.propertyId===p.id),fy=F.filter(f=>fxOn(f)).reduce((s,f)=>s+f.amount*f.perYear,0);
@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.2. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3082,7 +3082,7 @@ const cNrm=t=>String(t||'').toLowerCase().replace(/đ/g,'d').normalize('NFD').re
 const C_TEN=/najmoprim\w*|zakupnik\w*|\bmieter\w*|tenant|lessee/,C_LL=/najmodav\w*|zakupodav\w*|vermieter\w*|landlord|lessor/,
   C_VERB=/snos\w*|plac\w*|podmir\w*|na\s+teret\w*|tragt|zahlt|ubernimmt|pays?\b|bears?\b|responsible/,C_NEG=/\bne\s+(?:snosi|placa|podmiruje)|\bnicht\b|\bnot\b|\bkein\w*/;
 function ctrCosts(text){const out=new Set();
-  cNrm(text).split(/[.;:\n]/).forEach(sen=>{if(!C_TEN.test(sen)||!C_VERB.test(sen))return;
+  String(text||'').replace(/[ \t]+/g,' ').split(/\.\s+(?=[A-ZČĆŽŠĐÄÖÜ])|\n\s*\n|:\s*\n/).map(cNrm).forEach(sen=>{if(!C_TEN.test(sen)||!C_VERB.test(sen))return;
     sen.split(/,\s*(?:a|dok|docim|wahrend|whereas|while)\s|\s(?:a|dok|wahrend|whereas)\s+(?=najmo|zakup|mieter|vermieter|landlord|lessor|tenant|lessee)|,\s*(?=(?:der\s+|die\s+|the\s+)?(?:najmo|zakup|mieter|vermieter|landlord|lessor|tenant|lessee))/).forEach(cl=>{
       if(!C_TEN.test(cl)||C_LL.test(cl)||C_NEG.test(cl))return;COST_K.forEach(([k,,re])=>{if(re.test(cl))out.add(k)})})});
   return [...out]}
@@ -3140,7 +3140,7 @@ I18N.push(['Mietverlauf','Rent history','Povijest najamnine'],['Miete bearbeiten
 CTR_F.splice(2,0,['nk','Nebenkosten / Monat',v=>eur(v)]);
 {const _co=ctrOld;ctrOld=function(u,k){return k==='nk'?(+u.nk||''):_co.apply(this,arguments)}}
 {const _cp2=ctrParse;ctrParse=function(text){const o=_cp2.apply(this,arguments);try{const F=String(text||'').replace(/\s+/g,' ');
-  const v=ctrMoney(F,'pau[sš]al\\w*\\s+(?:za\\s+|für\\s+)?(?:re[zž]ij|tro[sš]k|nebenkost|betriebskost)\\w*|mjese[cč]n\\w*\\s+re[zž]ij\\w*|re[zž]ij\\w*|nebenkosten\\w*|betriebskosten\\w*|nebenkostenvorauszahlung|utilities|service\\s+charges?');
+  const v=ctrMoney(F,'pau[sš]al\\w*\\s+iznos\\w*(?:\\s+\\S+){0,3}?\\s+tro[sš]k\\w*|pau[sš]al\\w*\\s+(?:za\\s+|für\\s+)?(?:re[zž]ij|tro[sš]k|nebenkost|betriebskost)\\w*|mjese[cč]n\\w*\\s+re[zž]ij\\w*|re[zž]ij\\w*|nebenkosten\\w*|betriebskosten\\w*|nebenkostenvorauszahlung|utilities|service\\s+charges?');
   if(v&&v!==o.rent&&v!==o.deposit)o.nk=v}catch(e){}return o}}
 {const _eu2=editUnit;editUnit=function(id){_eu2.apply(this,arguments);try{const i=$('#f-rent');if(!i)return;const u=id?unitOf(id):null,l=i.closest('label'),w=document.createElement('label');
   w.innerHTML='Nebenkosten-Pauschale / Monat (€)<input id="f-nk" inputmode="decimal" value="'+(u&&+u.nk?String(u.nk).replace('.',','):'')+'" placeholder="leer = keine"><small class="hint">Zahlt der Mieter z. B. 1.000 € Miete + 400 € Nebenkosten, trägst du hier 400 ein. Erwartet werden dann 1.400 €, die Porez rechnet nur mit der Miete.</small>';l.after(w);
@@ -3152,3 +3152,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="saveU
     if(!old){u.nk=nk;save();render();return}
     u.rents=JSON.parse(R0);u.rent=old;u.nk=oNk;const sm=fm||addMonth(RH_CM(),1);rhSet(u,sm,nw,null,nk);save();render();
     toast((sm>RH_CM()?'Gilt ab ':'Gilt seit ')+mfmt(sm)+': '+eur(nw)+(nk?' + '+eur(nk)+' Nebenkosten':'')+'.')}catch(x){}},5)},true);
+
+/* ===== 1.30.2: Aneks/Verlängerung besser lesen (Datum mit Klammer, Tenant mit OIB, Fälligkeit in Worten) ===== */
+{const _cp3=ctrParse;ctrParse=function(text){const o=_cp3.apply(this,arguments);try{const F=String(text||'').replace(/\s+/g,' ');
+  if(!o.start||!o.end){const per=new RegExp('(?:\\bod|\\bvom|\\bab|\\bfrom)\\s+'+CTR_D+'\\.?\\s*(?:\\([^)]{0,120}\\)\\s*)?(?:godine\\s*)?(?:\\bdo|\\bbis(?:\\s+zum)?|\\bto|\\buntil|-|–)\\s+'+CTR_D,'i').exec(F);
+    if(per){const a=ctrDate(per[1],per[2],per[3]),b=ctrDate(per[4],per[5],per[6]);if(a&&b&&b>a){o.start=a;o.end=b}}}
+  if(!o.start){const m=new RegExp('(?:primjenjuj\\w*\\s+se\\s+od|\\bod)\\s+'+CTR_D+'\\.?\\s*(?:\\([^)]{0,120}\\)\\s*)?[^.]{0,40}?(?:najamnin|pau[sš]al|primjen)','i').exec(F);if(m)o.start=ctrDate(m[1],m[2],m[3])}
+  if(!o.tenant){const m=/([A-ZČĆŽŠĐ][a-zčćžšđäöüß]+(?:[ -][A-ZČĆŽŠĐ][a-zčćžšđäöüß]+){1,3}),[^()]{0,160}?OIB[:\s]*\d{11}\s*\(\s*(?:u\s+dalj\w*\s+tekstu|dalje)[:\s„“"]*najmoprim/i.exec(F);if(m)o.tenant=m[1]}
+  if(!o.nk){const re=new RegExp('(?:pau[sš]al\\w*\\s+iznos\\w*|pau[sš]al\\w*\\s+(?:za\\s+)?(?:re[zž]ij|tro[sš]k)\\w*|nebenkosten\\w*|betriebskosten\\w*)[^€]{0,140}?(?:iznosi|betr[äa]g\\w*|von|:)\\s+'+CTR_N+'\\s*(?:€|eur)','gi');let m;while(!o.nk&&(m=re.exec(F))){const v=hrNum(m[1].replace(/\s/g,''));if(v>=10&&v<=20000&&v!==o.rent)o.nk=v}}
+  if(!o.due){const W={prvog:1,drugog:2,trećeg:3,treceg:3,četvrtog:4,cetvrtog:4,petog:5,šestog:6,sestog:6,sedmog:7,osmog:8,devetog:9,desetog:10,petnaestog:15,dvadesetog:20};
+    const m=/(?:najkasnije\s+)?do\s+(prvog|drugog|tre[cć]eg|[cč]etvrtog|petog|[sš]estog|sedmog|osmog|devetog|desetog|petnaestog|dvadesetog)\s+dana\s+u\s+mjesecu/i.exec(F);if(m)o.due=W[m[1].toLowerCase()]||0;if(!o.due)delete o.due}
+}catch(e){}return o}}
