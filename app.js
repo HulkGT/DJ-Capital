@@ -1883,7 +1883,7 @@ function bills(){return S.bills||(S.bills=[])}
 function billOpen(){return bills().filter(b=>b.status==='open')}
 function mailOn(){return !!(S.mail&&S.mail.on)}
 function slug(s){return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[đĐ]/g,'d').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,30)||'Racun'}
-function hrNum(s){s=String(s||'').trim();if(!s)return NaN;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)}
+function hrNum(s){s=String(s||'').trim();if(!s)return NaN;if(/^\d{1,3}(?:\.\d{3})+$/.test(s))return parseFloat(s.replace(/\./g,''));if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)}
 function parseHub3(t){const L=String(t).replace(/\r/g,'').split('\n');if(!/^HRVHUB30/i.test(L[0]||''))return null;
   const amt=parseInt((L[2]||'').replace(/\D/g,''),10)/100;
   return {kind:'hub3',cur:(L[1]||'EUR').trim(),amount:isFinite(amt)?amt:null,payee:(L[6]||'').trim(),payeeAddr:[(L[7]||'').trim(),(L[8]||'').trim()].filter(Boolean).join(', '),iban:(L[9]||'').replace(/\s/g,'').toUpperCase(),ref:[(L[10]||'').trim(),(L[11]||'').trim()].filter(Boolean).join(' '),purpose:(L[13]||'').trim()}}
@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
