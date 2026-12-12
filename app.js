@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.3. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.4. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3174,3 +3174,12 @@ function sameTenant(a,b){if(!a||!b)return false;if(nkey(a)===nkey(b))return true
     const st=(P[0].forMonth||monthOf(P[0].date)),last=P[P.length-1],amt=Math.round((last.amount-(+last.dep||0))*100)/100;
     const R=rhList(u);if(!R.some(r=>r.from<=st))R.unshift({from:st,rent:amt,nk:0});u.rents=R;u.start=st;u.rent=rentAt(u,cm);u.nk=nkAt(u,cm);fixed.push(u)});
   if(fixed.length){save();setTimeout(()=>toast(fixed.map(u=>unitLabel(u)).join(', ')+': Mietbeginn repariert. Bitte im Mietverlauf die bisherige Miete prüfen.'),1500)}}}catch(e){}return _r.apply(this,arguments)}}
+/* ===== 1.30.4: Geräte ohne Einheit einer Einheit zuordnen statt löschen ===== */
+{const _dd=dupDlg;dupDlg=function(auto){const r=_dd.apply(this,arguments);try{const U=new Set(S.units.map(u=>u.id)),O=(S.devices||[]).filter(d=>!U.has(d.unitId));if(!r||!O.length)return r;
+  const G={};O.forEach(d=>{(G[d.unitId||'-']=G[d.unitId||'-']||[]).push(d)});const empty=S.units.filter(u=>!(S.devices||[]).some(d=>d.unitId===u.id));
+  const h=Object.entries(G).map(([k,a])=>'<div class="ctrb"><b>'+a.length+' Geräte gehörten zu einer Einheit, die es nicht mehr gibt</b><small>'+esc(a.map(d=>d.name+(d.year?' '+d.year:'')).join(', '))+'</small><label>Stattdessen dieser Einheit zuordnen<select data-orph="'+esc(k)+'"><option value="">– nicht zuordnen, löschen –</option>'+S.units.map(u=>'<option value="'+u.id+'"'+(empty.length===1&&empty[0].id===u.id?' selected':'')+'>'+esc(unitLabel(u))+'</option>').join('')+'</select></label></div>').join('');
+  const hd=[...document.querySelectorAll('#modal h4.mgh')].find(x=>x.textContent==='Gekaufte Geräte');if(hd)hd.insertAdjacentHTML('beforebegin',h);
+  const sync=()=>{document.querySelectorAll('#modal [data-orph]').forEach(s=>{(G[s.dataset.orph]||[]).forEach(d=>{const c=document.querySelector('#modal [data-dup="devices:'+d.id+'"]');if(c){c.checked=!s.value;c.closest('label').style.opacity=s.value?'.5':''}})});
+    const n=document.querySelectorAll('#modal [data-dup]:checked').length,g=document.querySelector('#modal [data-act="dupGo"]');if(g)g.textContent=n?n+' Einträge löschen':'Übernehmen'};
+  document.querySelectorAll('#modal [data-orph]').forEach(s=>s.addEventListener('change',sync));sync()}catch(e){}return r}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="dupGo"]');if(!b)return;let m=0;try{document.querySelectorAll('#modal [data-orph]').forEach(s=>{if(!s.value)return;(S.devices||[]).forEach(d=>{if((d.unitId||'-')===s.dataset.orph){d.unitId=s.value;m++}})});if(m)setTimeout(()=>toast(m+' Geräte zugeordnet.'),300)}catch(x){}},true);
