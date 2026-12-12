@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.35.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.36.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3262,7 +3262,7 @@ function ctrGuessUnit(text){const F=nrm(String(text||'').replace(/\s+/g,' ')),R=
     nrm(p.name||'').split(/[^a-z0-9]+/).filter(w=>w.length>=4).forEach(w=>{if(F.includes(w))s+=4});
     const d=(nm.match(/\d/)||[])[0];if(d&&new RegExp('\\b(?:'+d+'\\.?|'+(R[d]||d)+'\\.)\\s*kat').test(F))s+=5;
     if(/prizem/.test(nm)&&/u\s+prizemlj|prizemlje\b(?!\s+iza)/.test(F)&&!/garsonijer|prizemlje\s+iza/.test(F))s+=5;
-    if(/\bku[cć]\w*|\bhaus\b|\bhouse\b/.test(F)&&/ku[cć]|haus|house|villa/.test(nm+' '+nrm(p.name||'')))s+=6;
+    if(/\bku[cć](?:a|e|i|u|om)\b|\bhaus\b|\bhouse\b/.test(F)&&/\bku[cć]a\b|\bhaus\b|house|villa/.test(nm+' '+nrm(p.name||'')))s+=6;
     if(/dvori/.test(nm)&&/garsonijer|prizemlje\s+iza|povr[sš]ine\s+(?:oko\s+)?1[0-9]\s*m/.test(F))s+=8;
     nm.split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/dvori/.test(w)).forEach(w=>{if(F.includes(w))s+=3});
     if(s>bs){bs=s;best=u}});return bs>=3?best:null}
@@ -3366,3 +3366,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="aiOff
 /* Sonderregeln in der Einheit zeigen */
 {const _ds3=docSection;docSection=function(u){let h='';try{if((u.terms||[]).length)h='<div class="h2row" style="margin-top:10px"><h3>Vertragsdetails</h3></div><ul class="hint" style="margin:4px 0 10px 18px">'+u.terms.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'}catch(e){}return h+_ds3.apply(this,arguments)}}
 I18N.push(['Vertragsdetails','Contract details','Detalji ugovora'],['KI-Auswertung ausschalten','Turn off AI reading','Isključi čitanje umjetnom inteligencijom'],['Sonderregeln','Special terms','Posebne odredbe'],['Verlängert sich um','Renews for','Produljuje se za']);
+/* ===== 1.36.0: Alte Verträge erkennen – egal wo sie hochgeladen werden ===== */
+/* Ein Vertrag ist „alt“, wenn er abgelaufen ist oder vor dem jetzigen Mieter lag und jemand anderes Mieter war */
+function ctrIsOld(u,o){if(!u||!o||!o.tenant)return false;if(u.tenant&&sameTenant(u.tenant,o.tenant))return false;
+  const today=todayISO(),st=(o.start||'').slice(0,7);if(o.end&&o.end<today)return true;if(st&&u.start&&st<u.start)return true;return false}
+async function pastFromCtr(u,o,files,ids){let x=(u.past||[]).find(y=>sameTenant(y.tenant||'',o.tenant)&&(!o.start||!y.start||y.start===o.start.slice(0,7)));
+  if(!x){x={id:uid(),tenant:o.tenant,start:(o.start||'').slice(0,7),end:(o.end||'').slice(0,7),oib:o.oib||'',rent:+o.rent||0};(u.past=u.past||[]).push(x)}
+  else{if(!x.oib&&o.oib)x.oib=o.oib;if(o.end&&(!x.end||o.end.slice(0,7)>x.end))x.end=o.end.slice(0,7);if(o.start&&(!x.start||o.start.slice(0,7)<x.start))x.start=o.start.slice(0,7)}
+  for(const f of (files||[])){try{const {buf,type}=await docShrink(f);if(buf.length>5*1048576)continue;if((S.docs||[]).some(d=>d.unitId===u.id&&d.size===buf.length))continue;const id=uid();await docPut(id,buf);
+    (S.docs=S.docs||[]).push({id,unitId:u.id,title:'Ugovor '+o.tenant+(o.start?' '+o.start.slice(0,4):''),name:f.name,type,size:buf.length,date:o.start||todayISO(),cs:o.start||'',ce:o.end||'',pastId:x.id,rpo:'ok'})}catch(e){}}
+  (ids||[]).forEach(id=>{const d=(S.docs||[]).find(z=>z.id===id);if(d){d.pastId=x.id;d.unitId=u.id}});return x}
+/* Upload bei der Einheit: alter Vertrag geht zu „Alte Mieter“ und ändert die Einheit nicht */
+{const _au2=ctrAuto;ctrAuto=async function(unitId,F,o,title){const u=unitOf(unitId);if(!ctrIsOld(u,o))return _au2.apply(this,arguments);
+  toast('Wird verschlüsselt gespeichert …');const x=await pastFromCtr(u,o,F);save();render();
+  modal('<h3>Alter Vertrag erkannt</h3><p class="hint ok">„'+esc(o.tenant)+'“'+(x.start?' ('+mfmt(x.start)+(x.end?' – '+mfmt(x.end):'')+')':'')+' steht jetzt unter Immobilien → Infos → Alte Mieter, der Vertrag ist dort abgelegt.</p><p class="hint">Die Angaben deines jetzigen Mieters bei „'+esc(unitLabel(u))+'“ bleiben unverändert.</p><div class="mact"><button class="primary" data-act="close">OK</button></div>')}}
+/* Einmalig: schon hochgeladene alte Verträge einsortieren (auch falsch zugeordnete) */
+async function ctrSortOld(){const S0=S;let nP=0,nM=0;const cand=(S.docs||[]).filter(d=>isCtrDoc(d)&&!d.pastId);
+  for(const d of cand){try{const u0=unitOf(d.unitId);if(!u0)continue;const cur=(S.docs||[]).filter(z=>z.unitId===d.unitId&&isCtrDoc(z)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];if(cur&&cur.id===d.id&&!((d.date||'')<(u0.start||'')+'-01'))continue;
+      const buf=await docGet(d.id);const t=await anyText(new File([buf],d.name||'v.pdf',{type:d.type||''}));if(!t||t.trim().length<200)continue;const o=ctrParse(t);if(!o.tenant)continue;
+      const g=ctrGuessUnit(t),u=(g&&g.id!==u0.id&&!(u0.tenant&&sameTenant(u0.tenant,o.tenant)))?g:u0;if(!ctrIsOld(u,o))continue;
+      const n0=(u.past||[]).length;if(u!==u0)nM++;await pastFromCtr(u,o,[],[d.id]);if((u.past||[]).length>n0)nP++}catch(e){}}
+  if(S!==S0)return;if(nP||nM){save();render();toast(nP+' alte Mieter aus hochgeladenen Verträgen eingetragen'+(nM?', '+nM+' Verträge der richtigen Einheit zugeordnet':'')+'.')}}
+{const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
+I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
