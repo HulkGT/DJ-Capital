@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.33.2. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.34.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3309,3 +3309,17 @@ function pastLinkDocs(u){try{(u.past||[]).forEach(x=>{if(!x.id)x.id=uid();const 
     const nm=nrm((d.title||'')+' '+(d.name||'')),tk=nrm(x.tenant||'').split(/[\s,]+/).filter(w=>w.length>=4);
     if(m>=a&&m<=b&&(!(u.start&&u.start<=m&&!sameTenant(u.tenant||'',x.tenant||''))||tk.some(w=>nm.includes(w))))d.pastId=x.id})})}catch(e){}}
 {const _r=render;render=function(){try{if(S&&S.units){const k=S.units.map(u=>(u.past||[]).length).join(',');if(k!==render._pk){render._pk=k;S.units.forEach(pastLinkDocs)}}}catch(e){}return _r.apply(this,arguments)}}
+/* ===== 1.34.0: Sync – Änderungen vom anderen Gerät nicht mehr überschreiben =====
+   Bisher gewann bei gleichzeitiger Änderung immer die eigene Kopie, auch für Einträge,
+   die hier gar nicht geändert wurden. Jetzt merkt sich die App den letzten gemeinsamen Stand:
+   Was hier unverändert ist, kommt vom Server; nur echte eigene Änderungen bleiben. */
+let SYNC_BASE=null;
+const sbKey=(k,id)=>k+'|'+id;
+function sbMake(o){const m={};ARR_KEYS.forEach(k=>(o[k]||[]).forEach(x=>{if(x&&x.id)m[sbKey(k,x.id)]=JSON.stringify(x)}));return m}
+async function sbSet(o){try{SYNC_BASE=sbMake(o);await idbSet(KV,'syncbase',SYNC_BASE)}catch(e){}}
+(async()=>{try{SYNC_BASE=(await idbGet(KV,'syncbase'))||null}catch(e){}})();
+{const _mi=mergeInto;mergeInto=function(local,server){try{if(SYNC_BASE){ARR_KEYS.forEach(k=>{const sv={};(server[k]||[]).forEach(y=>{if(y&&y.id)sv[y.id]=y});
+  (local[k]||[]).forEach((x,i)=>{if(!x||!x.id||!sv[x.id])return;const b=SYNC_BASE[sbKey(k,x.id)];if(b!=null&&JSON.stringify(x)===b)local[k][i]=sv[x.id]})})}}catch(e){}
+  return _mi.apply(this,arguments)}}
+{const _sp=syncPush;syncPush=async function(){const r=await _sp.apply(this,arguments);try{if(loggedIn()&&!acct.dirty)await sbSet(exportS())}catch(e){}return r}}
+{const _as=applyServer;applyServer=async function(obj){const r=await _as.apply(this,arguments);try{await sbSet(exportS())}catch(e){}return r}}
