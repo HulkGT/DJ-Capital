@@ -2404,7 +2404,7 @@ function ctrBox(u,o){const L=CTR_F.filter(([k])=>o[k]);if(!L.length)return '<p c
     return '<label class="mgr'+(same?' dim':'')+'"><input type="checkbox" data-ctr="'+k+'"'+(same?' disabled':' checked')+'><span class="it"><strong>'+l+': '+esc(f(o[k]))+'</strong><small>'+(same?'steht schon so drin':old!=null&&old!==''&&old!==0?'bisher: '+esc(k==='tenant'?old:f(k==='start'?old:old)):'bisher leer')+'</small></span></label>'}).join('')+'</div>'}
 async function ctrScan(unitId,files){const box=$('#ctrbox'),u=unitOf(unitId);if(!box||!u)return;const f=files.find(x=>/pdf/i.test(x.type)||/\.pdf$/i.test(x.name));
   if(!f){box.innerHTML=files.length?'<p class="hint ctrnone">Aus Fotos kann die App den Mieter noch nicht lesen. Bei einem PDF trägt sie Name, Miete und Laufzeit selbst ein.</p>':'';return}
-  box.innerHTML='<p class="hint">Vertrag wird gelesen …</p>';let o={};try{o=ctrParse(await ctrText(f))}catch(e){o={}}
+  box.innerHTML='<p class="hint">Vertrag wird gelesen …</p>';let o={};try{o=await ctrParseAI(await ctrText(f))}catch(e){o={}}
   if(!$('#ctrbox')||!docPick.pending)return;docPick.pending.ctr=o;$('#ctrbox').innerHTML=ctrBox(u,o);
   if(o.start&&$('#f-dd'))$('#f-dd').value=o.start}
 function ctrApply(unitId,keys){const p=docPick.pending,o=p&&p.ctr,u=unitOf(unitId);if(!o||!u)return 0;let n=0;
@@ -2492,7 +2492,7 @@ function ctrGuess(text,o){const T=' '+nrm(text).replace(/[^a-z0-9.]+/g,' ')+' ',
   return bs>=3&&!tie?best:null}
 function akteUp(){const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,image/*';inp.multiple=true;
   inp.onchange=async()=>{const F=[...inp.files];if(!F.length)return;const pdf=F.find(x=>/pdf/i.test(x.type)||/\.pdf$/i.test(x.name));let o=null,g=null;
-    if(pdf){toast('Vertrag wird gelesen …');try{const t=await ctrText(pdf);o=ctrParse(t);g=ctrGuess(t,o)}catch(e){o=null}}
+    if(pdf){toast('Vertrag wird gelesen …');try{const t=await ctrText(pdf);o=await ctrParseAI(t);g=ctrGuess(t,o)}catch(e){o=null}}
     const ap=akteP(),fb=g||S.units.find(u=>ap&&u.propertyId===ap.id)||S.units[0];if(!fb){toast('Lege zuerst eine Einheit an.');return}
     const title='Mietvertrag'+(o&&o.start?' '+o.start.slice(0,4):'');
     if(g&&o&&Object.keys(o).filter(k=>k!=='notar').length){ctrAuto(g.id,F,o,title);return}
@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.34.4. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.35.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3270,7 +3270,7 @@ function ctrGuessUnit(text){const F=nrm(String(text||'').replace(/\s+/g,' ')),R=
 let pastImp=null;
 function pastImpPick(){const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='.pdf,.docx,.odt,application/pdf';i.onchange=()=>pastImpRead([...i.files]);i.click()}
 async function pastImpRead(F){if(!F.length)return;toast('Verträge werden gelesen …');const rows=[];
-  for(const f of F){let t='';try{t=await anyText(f)}catch(e){}const o=t?ctrParse(t):{},u=t?ctrGuessUnit(t):null;
+  for(const f of F){let t='';try{t=await anyText(f)}catch(e){}const o=t?await ctrParseAI(t):{},u=t?ctrGuessUnit(t):null;
     const r={f,files:[f],name:o.tenant||'',oib:o.oib||'',start:(o.start||'').slice(0,7),end:(o.end||'').slice(0,7),unitId:u?u.id:'',read:!!t.trim()};
     const k=r.oib||(r.name?nkey(r.name):'');const same=k&&rows.find(x=>x.unitId===r.unitId&&((x.oib&&x.oib===r.oib)||(x.name&&sameTenant(x.name,r.name))));
     if(same){same.files.push(f);if(r.start&&(!same.start||r.start<same.start))same.start=r.start;if(r.end&&r.end>same.end)same.end=r.end;if(!same.oib)same.oib=r.oib}else rows.push(r)}
@@ -3329,3 +3329,35 @@ async function sbSet(o){try{SYNC_BASE=sbMake(o);await idbSet(KV,'syncbase',SYNC_
   if(u&&!(S.repairs||[]).some(r=>r.unitId===u.id&&(r.date||'').slice(0,7)==='2026-09'&&/wasch|perilic|ves/i.test(r.title||''))){
     (S.repairs=S.repairs||[]).push({id:uid(),propertyId:u.propertyId,unitId:u.id,date:'2026-09',title:'Waschmaschine defekt',amount:249,ins:249,insPaid:true})}
   save()}}catch(e){}return _r.apply(this,arguments)}}
+
+/* ===== 1.35.0: Verträge mit KI auswerten (über den eigenen Server, Text wird dort nicht gespeichert) ===== */
+let aiOff=false;
+const COST_OK=['muell','komunal','wasser','strom','gas','pricuva','heizung','internet'];
+async function ctrParseAI(text){const o=ctrParse(text);if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)||String(text||'').trim().length<200)return o;
+  try{const j=await Promise.race([api('/ai/contract',{method:'POST',body:JSON.stringify({text:String(text).slice(0,60000)})}),new Promise((_,r)=>setTimeout(()=>r({code:'TIMEOUT'}),45000))]);const a=j&&j.data;if(!a)return o;
+    const num=v=>{const n=typeof v==='number'?v:hrNum(String(v==null?'':v).replace(/[^\d.,-]/g,''));return isFinite(n)&&n>0?Math.round(n*100)/100:null},dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
+    if(a.tenant&&String(a.tenant).trim().length>2)o.tenant=String(a.tenant).trim();
+    if(/^\d{11}$/.test(String(a.tenantOib||'')))o.oib=String(a.tenantOib);
+    if(dt(a.start))o.start=dt(a.start);if(dt(a.end))o.end=dt(a.end);
+    const cur=String(a.currency||'EUR').toUpperCase();if(cur==='EUR'||cur==='€'){if(num(a.rent))o.rent=num(a.rent);if(num(a.nk))o.nk=num(a.nk);if(num(a.deposit))o.deposit=num(a.deposit)}
+    if(num(a.dueDay)&&a.dueDay<=31)o.due=Math.round(num(a.dueDay));
+    if(num(a.noticeDays))o.notice=Math.max(1,Math.round(num(a.noticeDays)/30));
+    if(num(a.renewMonths))o.renew=Math.round(num(a.renewMonths));
+    if(a.notarized===true)o.notar=true;
+    if(a.keys&&(num(a.keys.haus)||num(a.keys.smart)||a.keys.note))o.keys={haus:num(a.keys.haus)||0,smart:num(a.keys.smart)||0,note:a.keys.note?String(a.keys.note).slice(0,80):''};
+    if(Array.isArray(a.tenantPays)){const c=a.tenantPays.map(x=>String(x).toLowerCase()).filter(x=>COST_OK.includes(x));if(c.length)o.costs=c}
+    if(Array.isArray(a.terms)){const t=a.terms.map(x=>String(x).trim()).filter(Boolean).slice(0,12);if(t.length)o.terms=t}
+    if(a.isAmendment===true)o.amend=true;o._ai=true}
+  catch(e){if(e&&(e.status===501||e.code==='NO_AI'))aiOff=true}
+  return o}
+/* Verlängerung und Sonderregeln übernehmen */
+CTR_F.push(['renew','Verlängert sich um',v=>v+' Monate'],['terms','Sonderregeln',v=>v.length+(v.length===1?' Punkt':' Punkte')]);
+{const _co4=ctrOld;ctrOld=function(u,k){return k==='renew'?(+u.renew||''):k==='terms'?((u.terms||[]).join('|')):_co4.apply(this,arguments)}}
+{const _cs2=ctrSame;ctrSame=function(u,k,v){return k==='terms'?(u.terms||[]).join('|')===(v||[]).join('|'):_cs2.apply(this,arguments)}}
+{const _ca5=ctrApply;ctrApply=function(unitId,keys){const u=unitOf(unitId),p=docPick.pending,o=p&&p.ctr;const K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);const n=_ca5.apply(this,arguments);
+  try{if(u&&o){if(o.renew&&K.includes('renew'))u.renew=o.renew;if(o.terms&&K.includes('terms'))u.terms=o.terms.slice()}}catch(e){}return n}}
+{const _cb2=ctrBox;ctrBox=function(u,o){let h=_cb2.apply(this,arguments);try{if(o&&o._ai)h+='<p class="hint">Mit KI gelesen. Bitte kurz prüfen. <button class="lnk" data-act="aiOffT">KI-Auswertung ausschalten</button></p>'}catch(e){}return h}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="aiOffT"]');if(!b)return;S.settings=S.settings||{};S.settings.aiCtr=false;save();toast('KI-Auswertung ist aus. Die App liest Verträge wieder nur auf dem Gerät.')});
+/* Sonderregeln in der Einheit zeigen */
+{const _ds3=docSection;docSection=function(u){let h='';try{if((u.terms||[]).length)h='<div class="h2row" style="margin-top:10px"><h3>Vertragsdetails</h3></div><ul class="hint" style="margin:4px 0 10px 18px">'+u.terms.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'}catch(e){}return h+_ds3.apply(this,arguments)}}
+I18N.push(['Vertragsdetails','Contract details','Detalji ugovora'],['KI-Auswertung ausschalten','Turn off AI reading','Isključi čitanje umjetnom inteligencijom'],['Sonderregeln','Special terms','Posebne odredbe'],['Verlängert sich um','Renews for','Produljuje se za']);
