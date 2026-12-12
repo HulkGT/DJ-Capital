@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.36.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.36.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3389,3 +3389,13 @@ async function ctrSortOld(){const S0=S;let nP=0,nM=0;const cand=(S.docs||[]).fil
   if(S!==S0)return;if(nP||nM){save();render();toast(nP+' alte Mieter aus hochgeladenen Verträgen eingetragen'+(nM?', '+nM+' Verträge der richtigen Einheit zugeordnet':'')+'.')}}
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
+/* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
+const APP_VER='1.36.1';
+{const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
+  if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
+  else{toast('Verträge werden geprüft …');ctrSortOld(true).catch(()=>toast('Das hat nicht geklappt. Bitte erneut versuchen.'))}});
+{const _cso=ctrSortOld;ctrSortOld=async function(manual){const before=S.units.reduce((s,u)=>s+(u.past||[]).length,0),moved=(S.docs||[]).map(d=>d.unitId).join();await _cso.apply(this,arguments);
+  if(manual){const after=S.units.reduce((s,u)=>s+(u.past||[]).length,0);if(after===before&&moved===(S.docs||[]).map(d=>d.unitId).join())toast('Keine weiteren alten Verträge gefunden. Eingescannte Verträge kann die App ohne KI nicht lesen – trag sie mit „+ Alter Mieter“ ein.')}}}
+{const _ph2=pastHtml;pastHtml=function(){return _ph2.apply(this,arguments).replace('<button class="small" data-act="pastImp">Alte Verträge hochladen</button>','<button class="small" data-act="ctrSort">Hochgeladene einsortieren</button> <button class="small" data-act="pastImp">Alte Verträge hochladen</button>')}}
+I18N.push(['Neu laden','Reload','Ponovno učitaj'],['Hochgeladene einsortieren','Sort uploaded contracts','Razvrstaj učitane ugovore']);
