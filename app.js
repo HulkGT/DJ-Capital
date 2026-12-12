@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.2. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.3. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3096,8 +3096,9 @@ function fxApplyChecked(){let n=0;document.querySelectorAll('#modal [data-ctrfx]
 /* Miete aus dem Vertrag: neue Miete ab Vertragsbeginn, alte bleibt für frühere Monate */
 var rhNew=null;
 {const _ca=ctrApply;ctrApply=function(unitId,keys){const u=unitOf(unitId),p=docPick.pending,o=p&&p.ctr;const old=u?+u.rent||0:0,oNk=u?+u.nk||0:0,pastN=u?(u.past||[]).length:0,R0=u?JSON.stringify(u.rents||[]):'';
-  const K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);
-  const n=_ca.apply(this,arguments);rhNew=null;
+  let K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);
+  if(u&&o&&o.start&&u.start&&K.includes('start')&&o.start.slice(0,7)>u.start&&(!o.tenant||!u.tenant||sameTenant(u.tenant,o.tenant)))K=K.filter(k=>k!=='start');
+  const n=_ca.call(this,unitId,K);rhNew=null;
   try{const nNk=K.includes('nk')&&o&&o.nk?+o.nk:oNk,nw=+u.rent||0;if(u&&o&&(Math.abs(nw-old)>0.005||Math.abs(nNk-oNk)>0.005)){const sm=o.start?o.start.slice(0,7):addMonth(RH_CM(),1);
       if((u.past||[]).length>pastN||!old){u.rents=[{from:u.start||sm,rent:nw,nk:nNk}];u.nk=nNk;rhNew=u.rents[0]}
       else{u.rents=JSON.parse(R0);u.rent=old;u.nk=oNk;rhNew=rhSet(u,sm,nw,null,nNk)}}
@@ -3163,3 +3164,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="saveU
   if(!o.due){const W={prvog:1,drugog:2,trećeg:3,treceg:3,četvrtog:4,cetvrtog:4,petog:5,šestog:6,sestog:6,sedmog:7,osmog:8,devetog:9,desetog:10,petnaestog:15,dvadesetog:20};
     const m=/(?:najkasnije\s+)?do\s+(prvog|drugog|tre[cć]eg|[cč]etvrtog|petog|[sš]estog|sedmog|osmog|devetog|desetog|petnaestog|dvadesetog)\s+dana\s+u\s+mjesecu/i.exec(F);if(m)o.due=W[m[1].toLowerCase()]||0;if(!o.due)delete o.due}
 }catch(e){}return o}}
+
+/* ===== 1.30.3: Aneks/Verlängerung verschiebt den Mietbeginn nicht mehr; Reparatur für betroffene Einheiten ===== */
+function sameTenant(a,b){if(!a||!b)return false;if(nkey(a)===nkey(b))return true;const A=nrm(a).split(/[\s,]+/).filter(x=>x.length>=4),B=nrm(b).split(/[\s,]+/);return A.some(x=>B.includes(x))}
+{const _r=render;render=function(){try{if(S&&S.settings&&S.units&&!S.settings.mig1303){S.settings.mig1303=1;const cm=RH_CM();let fixed=[];
+  S.units.forEach(u=>{if(!u.start||u.start<=cm||!u.tenant)return;const T=nrm(u.tenant).split(/[\s,]+/).filter(x=>x.length>=4);
+    const P=S.txs.filter(t=>t.type==='rent'&&t.unitId===u.id&&(t.forMonth||monthOf(t.date))<u.start).sort((a,b)=>(a.forMonth||a.date).localeCompare(b.forMonth||b.date));
+    if(!P.length||!P.some(t=>T.some(x=>nrm((t.name||'')+' '+(t.purpose||'')).includes(x))))return;
+    const st=(P[0].forMonth||monthOf(P[0].date)),last=P[P.length-1],amt=Math.round((last.amount-(+last.dep||0))*100)/100;
+    const R=rhList(u);if(!R.some(r=>r.from<=st))R.unshift({from:st,rent:amt,nk:0});u.rents=R;u.start=st;u.rent=rentAt(u,cm);u.nk=nkAt(u,cm);fixed.push(u)});
+  if(fixed.length){save();setTimeout(()=>toast(fixed.map(u=>unitLabel(u)).join(', ')+': Mietbeginn repariert. Bitte im Mietverlauf die bisherige Miete prüfen.'),1500)}}}catch(e){}return _r.apply(this,arguments)}}
