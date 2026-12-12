@@ -3381,21 +3381,26 @@ async function pastFromCtr(u,o,files,ids){let x=(u.past||[]).find(y=>sameTenant(
   toast('Wird verschlüsselt gespeichert …');const x=await pastFromCtr(u,o,F);save();render();
   modal('<h3>Alter Vertrag erkannt</h3><p class="hint ok">„'+esc(o.tenant)+'“'+(x.start?' ('+mfmt(x.start)+(x.end?' – '+mfmt(x.end):'')+')':'')+' steht jetzt unter Immobilien → Infos → Alte Mieter, der Vertrag ist dort abgelegt.</p><p class="hint">Die Angaben deines jetzigen Mieters bei „'+esc(unitLabel(u))+'“ bleiben unverändert.</p><div class="mact"><button class="primary" data-act="close">OK</button></div>')}}
 /* Einmalig: schon hochgeladene alte Verträge einsortieren (auch falsch zugeordnete) */
-async function ctrSortOld(){const S0=S;let nP=0,nM=0;const cand=(S.docs||[]).filter(d=>isCtrDoc(d)&&!d.pastId);
-  for(const d of cand){try{const u0=unitOf(d.unitId);if(!u0)continue;const cur=(S.docs||[]).filter(z=>z.unitId===d.unitId&&isCtrDoc(z)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];if(cur&&cur.id===d.id&&!((d.date||'')<(u0.start||'')+'-01'))continue;
-      const buf=await docGet(d.id);const t=await anyText(new File([buf],d.name||'v.pdf',{type:d.type||''}));if(!t||t.trim().length<200)continue;const o=ctrParse(t);if(!o.tenant)continue;
-      const g=ctrGuessUnit(t),u=(g&&g.id!==u0.id&&!(u0.tenant&&sameTenant(u0.tenant,o.tenant)))?g:u0;if(!ctrIsOld(u,o))continue;
-      const n0=(u.past||[]).length;if(u!==u0)nM++;await pastFromCtr(u,o,[],[d.id]);if((u.past||[]).length>n0)nP++}catch(e){}}
-  if(S!==S0)return;if(nP||nM){save();render();toast(nP+' alte Mieter aus hochgeladenen Verträgen eingetragen'+(nM?', '+nM+' Verträge der richtigen Einheit zugeordnet':'')+'.')}}
+async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0};const cand=(S.docs||[]).filter(d=>isCtrDoc(d)&&!d.pastId).map(d=>({id:d.id,unitId:d.unitId,name:d.name,type:d.type,date:d.date}));
+  for(const d of cand){try{const u0=unitOf(d.unitId);if(!u0)continue;st.seen++;const cur=(S.docs||[]).filter(z=>z.unitId===d.unitId&&isCtrDoc(z)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+      const buf=await docGet(d.id);const t=await anyText(new File([buf],d.name||'v.pdf',{type:d.type||''}));if(!t||t.trim().length<200){st.scan++;continue}const o=ctrParse(t);if(!o.tenant){st.noName++;continue}
+      const g=ctrGuessUnit(t),u=(g&&g.id!==u0.id&&!(u0.tenant&&sameTenant(u0.tenant,o.tenant)))?g:u0;
+      if(u===u0&&cur&&cur.id===d.id&&!((d.date||'')<(u0.start||'')+'-01')){st.cur++;continue}
+      if(!ctrIsOld(u,o)){st.cur++;continue}plan.push({doc:d.id,unit:u.id,moved:u.id!==u0.id,o})}catch(e){st.err++}}
+  /* erst am Ende auf den aktuellen Stand anwenden – auch wenn zwischendurch synchronisiert wurde */
+  let nP=0,nM=0;for(const x of plan){const u=unitOf(x.unit),d=(S.docs||[]).find(z=>z.id===x.doc);if(!u||!d||d.pastId)continue;const n0=(u.past||[]).length;if(x.moved)nM++;await pastFromCtr(u,x.o,[],[x.doc]);if((u.past||[]).length>n0)nP++}
+  if(nP||nM){save();render()}ctrSortOld.last={nP,nM,...st};return ctrSortOld.last}
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.36.1';
+const APP_VER='1.36.2';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
   else{toast('Verträge werden geprüft …');ctrSortOld(true).catch(()=>toast('Das hat nicht geklappt. Bitte erneut versuchen.'))}});
-{const _cso=ctrSortOld;ctrSortOld=async function(manual){const before=S.units.reduce((s,u)=>s+(u.past||[]).length,0),moved=(S.docs||[]).map(d=>d.unitId).join();await _cso.apply(this,arguments);
-  if(manual){const after=S.units.reduce((s,u)=>s+(u.past||[]).length,0);if(after===before&&moved===(S.docs||[]).map(d=>d.unitId).join())toast('Keine weiteren alten Verträge gefunden. Eingescannte Verträge kann die App ohne KI nicht lesen – trag sie mit „+ Alter Mieter“ ein.')}}}
+{const _cso=ctrSortOld;ctrSortOld=async function(manual){const r=await _cso.apply(this,arguments);if(!r)return r;
+  let m=r.nP||r.nM?r.nP+' alte Mieter eingetragen'+(r.nM?', '+r.nM+' Verträge der richtigen Einheit zugeordnet':'')+'.':'Keine neuen alten Mieter gefunden.';
+  if(manual){m+=' Geprüft: '+r.seen+' Verträge'+(r.scan?', '+r.scan+' eingescannt (ohne KI nicht lesbar)':'')+(r.noName?', '+r.noName+' ohne erkennbaren Mieternamen':'')+(r.cur?', '+r.cur+' gelten als aktuell':'')+(r.err?', '+r.err+' konnten nicht geladen werden':'')+'.';toast(m)}
+  else if(r.nP||r.nM)toast(m);return r}}
 {const _ph2=pastHtml;pastHtml=function(){return _ph2.apply(this,arguments).replace('<button class="small" data-act="pastImp">Alte Verträge hochladen</button>','<button class="small" data-act="ctrSort">Hochgeladene einsortieren</button> <button class="small" data-act="pastImp">Alte Verträge hochladen</button>')}}
 I18N.push(['Neu laden','Reload','Ponovno učitaj'],['Hochgeladene einsortieren','Sort uploaded contracts','Razvrstaj učitane ugovore']);
