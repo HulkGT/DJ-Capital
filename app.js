@@ -3307,5 +3307,5 @@ I18N.push(['Alte Verträge hochladen','Upload old contracts','Učitaj stare ugov
 function pastLinkDocs(u){try{(u.past||[]).forEach(x=>{if(!x.id)x.id=uid();const a=(x.start||'0000-00'),b=(x.end||'9999-99');
   (S.docs||[]).forEach(d=>{if(d.unitId!==u.id||d.pastId||!isCtrDoc(d))return;const m=((d.cs||d.date||'')+'').slice(0,7);if(!m)return;
     const nm=nrm((d.title||'')+' '+(d.name||'')),tk=nrm(x.tenant||'').split(/[\s,]+/).filter(w=>w.length>=4);
-    if((m>=a&&m<=b)&&(!u.tenant||!sameTenant(u.tenant,x.tenant)||tk.some(w=>nm.includes(w))))d.pastId=x.id})})}catch(e){}}
+    if(m>=a&&m<=b&&(!(u.start&&u.start<=m&&!sameTenant(u.tenant||'',x.tenant||''))||tk.some(w=>nm.includes(w))))d.pastId=x.id})})}catch(e){}}
 {const _r=render;render=function(){try{if(S&&S.units){const k=S.units.map(u=>(u.past||[]).length).join(',');if(k!==render._pk){render._pk=k;S.units.forEach(pastLinkDocs)}}}catch(e){}return _r.apply(this,arguments)}}
