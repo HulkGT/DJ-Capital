@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.32.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.33.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3240,3 +3240,66 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="tnNew
   if(b.dataset.act==='tnNew'){const u=unitOf(b.dataset.id);if(u){const s=JSON.parse(b.dataset.s);s.id=uid();(u.past=u.past||[]).push(s);u.oib='';u.keys=null;delete u.cl;delete u.cancel;save();toast('„'+s.tenant+'“ steht jetzt unter Immobilien → Infos → Alte Mieter.')}}
   closeModal();render()});
 I18N.push(['Alte Mieter','Former tenants','Bivši najmoprimci'],['+ Alter Mieter','+ Former tenant','+ Bivši najmoprimac'],['Alten Mieter nachtragen','Add former tenant','Dodaj bivšeg najmoprimca'],['Alter Mieter','Former tenant','Bivši najmoprimac'],['Neuer Mieter?','New tenant?','Novi najmoprimac?'],['Nur Schreibweise korrigiert','Just corrected the spelling','Samo ispravljen pravopis'],['Neuer Mieter','New tenant','Novi najmoprimac'],['Diesen alten Mieter löschen?','Delete this former tenant?','Izbrisati ovog bivšeg najmoprimca?']);
+/* ===== 1.33.0: Alte Verträge selbst hochladen (mehrere auf einmal), Auszug landet automatisch bei „Alte Mieter“ ===== */
+/* Text aus Word (.docx) und OpenDocument (.odt) lesen – ohne Fremdbibliothek */
+async function zipEntry(buf,name){const u=new Uint8Array(buf),dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let e=u.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)return null;
+  let p=dv.getUint32(e+16,true);const n=dv.getUint16(e+10,true);for(let i=0;i<n;i++){const meth=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),fl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const nm=new TextDecoder().decode(u.subarray(p+46,p+46+fl));if(nm===name){const lfl=dv.getUint16(off+26,true),lxl=dv.getUint16(off+28,true),d=u.subarray(off+30+lfl+lxl,off+30+lfl+lxl+cs);
+      if(meth===0)return new TextDecoder().decode(d);const s=new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return await new Response(s).text()}p+=46+fl+xl+cl}return null}
+async function anyText(file){const n=(file.name||'').toLowerCase();if(/pdf/.test(file.type)||/\.pdf$/.test(n))return ctrText(file);
+  const buf=await file.arrayBuffer();let x=await zipEntry(buf,'word/document.xml');if(x==null)x=await zipEntry(buf,'content.xml');if(x==null)return '';
+  return x.replace(/<\/(?:w:p|text:p|text:h)>/g,'\n').replace(/<(?:w:tab|text:tab)\/?>/g,' ').replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'")}
+/* Mieter, Laufzeit und Ende auch aus älteren Vertragsmustern */
+{const _cp6=ctrParse;ctrParse=function(text){const o=_cp6.apply(this,arguments);try{const F=String(text||'').replace(/\s+/g,' ');
+  if(!o.tenant){const m=/s\s+jedne\s+strane\s+i\s+(.+?)(?:,|\s+iz\s|\s+OIB|\s+rod[jđ]en|\s+Br\.|\s*\()/i.exec(F);if(m){const n=ctrClean(m[1]);if(n)o.tenant=n}}
+  if(o.tenant)o.tenant=o.tenant.replace(/\s+(?:br\.\s*putovnic\w*|br\.|iz\s|oib|rod[jđ]en)[\s\S]*$/i,'').trim();
+  if(o.tenant){const i=F.indexOf(o.tenant);if(i>=0){const m=/OIB[:\s]*(\d{11})/.exec(F.slice(i,i+o.tenant.length+140));if(m)o.oib=m[1]}}
+  if(o.start&&!o.end){const m=/(?:na\s+rok\s+od|vrijeme\s+od|f[üu]r\s+die\s+dauer\s+von|for\s+a\s+(?:term|period)\s+of)\s+(\d{1,2})\s*(?:\([^)]{0,30}\)\s*)?(?:mjesec|monat|month)/i.exec(F);
+    if(m){const d=new Date(o.start+'T00:00:00');d.setMonth(d.getMonth()+(+m[1]));d.setDate(d.getDate()-1);o.end=d.toISOString().slice(0,10)}}}catch(e){}return o}}
+/* passende Einheit aus dem Vertragstext erraten */
+function ctrGuessUnit(text){const F=nrm(String(text||'').replace(/\s+/g,' ')),R={1:'i',2:'ii',3:'iii'};let best=null,bs=0;
+  S.units.forEach(u=>{const p=propOf(u.propertyId)||{},nm=nrm(u.name||'');let s=0;
+    nrm(p.name||'').split(/[^a-z0-9]+/).filter(w=>w.length>=4).forEach(w=>{if(F.includes(w))s+=4});
+    const d=(nm.match(/\d/)||[])[0];if(d&&new RegExp('\\b(?:'+d+'\\.?|'+(R[d]||d)+'\\.)\\s*kat').test(F))s+=5;
+    if(/prizem/.test(nm)&&/u\s+prizemlj|prizemlje\b(?!\s+iza)/.test(F)&&!/garsonijer|prizemlje\s+iza/.test(F))s+=5;
+    if(/\bku[cć]\w*|\bhaus\b|\bhouse\b/.test(F)&&/ku[cć]|haus|house|villa/.test(nm+' '+nrm(p.name||'')))s+=6;
+    if(/dvori/.test(nm)&&/garsonijer|prizemlje\s+iza|povr[sš]ine\s+(?:oko\s+)?1[0-9]\s*m/.test(F))s+=8;
+    nm.split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/dvori/.test(w)).forEach(w=>{if(F.includes(w))s+=3});
+    if(s>bs){bs=s;best=u}});return bs>=3?best:null}
+/* Hochladen und prüfen */
+let pastImp=null;
+function pastImpPick(){const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='.pdf,.docx,.odt,application/pdf';i.onchange=()=>pastImpRead([...i.files]);i.click()}
+async function pastImpRead(F){if(!F.length)return;toast('Verträge werden gelesen …');const rows=[];
+  for(const f of F){let t='';try{t=await anyText(f)}catch(e){}const o=t?ctrParse(t):{},u=t?ctrGuessUnit(t):null;
+    const r={f,files:[f],name:o.tenant||'',oib:o.oib||'',start:(o.start||'').slice(0,7),end:(o.end||'').slice(0,7),unitId:u?u.id:'',read:!!t.trim()};
+    const k=r.oib||(r.name?nkey(r.name):'');const same=k&&rows.find(x=>x.unitId===r.unitId&&((x.oib&&x.oib===r.oib)||(x.name&&sameTenant(x.name,r.name))));
+    if(same){same.files.push(f);if(r.start&&(!same.start||r.start<same.start))same.start=r.start;if(r.end&&r.end>same.end)same.end=r.end;if(!same.oib)same.oib=r.oib}else rows.push(r)}
+  rows.forEach(r=>{const u=unitOf(r.unitId);r.cur=!!(u&&u.tenant&&r.name&&sameTenant(u.tenant,r.name));r.on=!r.cur});pastImp=rows;pastImpDlg()}
+function pastImpDlg(){const R=pastImp||[];
+  modal('<div class="mhead"><div><h3>Alte Verträge</h3><small>'+R.length+' Mieter erkannt · bitte prüfen</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><p class="hint">Was die App nicht lesen konnte (z. B. eingescannte Verträge), trägst du hier selbst ein. Steht in einem alten Vertrag nur die Laufzeit, ist „bis“ das Vertragsende – korrigiere es, wenn der Mieter länger blieb.</p>'
+   +R.map((r,i)=>'<div class="ctrb"><label class="mgr" style="margin:0"><input type="checkbox" data-pi="'+i+'" data-f="on"'+(r.on?' checked':'')+'><span class="it"><strong>'+esc(r.files.map(f=>f.name).join(', '))+'</strong><small>'+(r.cur?'Ist dein aktueller Mieter – Vertrag wird nur bei der Einheit abgelegt':r.read?'':'Text nicht lesbar, bitte selbst ausfüllen')+'</small></span></label>'
+     +'<div class="grid2"><label>Name<input data-pi="'+i+'" data-f="name" value="'+esc(r.name)+'"></label><label>Einheit<select data-pi="'+i+'" data-f="unitId"><option value="">– wählen –</option>'+S.units.map(u=>'<option value="'+u.id+'"'+sel(u.id===r.unitId)+'>'+esc(unitLabel(u))+'</option>').join('')+'</select></label><label>Von<input type="month" data-pi="'+i+'" data-f="start" value="'+esc(r.start)+'"></label><label>Bis<input type="month" data-pi="'+i+'" data-f="end" value="'+esc(r.end)+'"></label><label>OIB<input inputmode="numeric" maxlength="11" data-pi="'+i+'" data-f="oib" value="'+esc(r.oib)+'"></label></div></div>').join('')
+   +'<div class="mact"><button data-act="close">Abbrechen</button><button class="primary" data-act="pastImpGo">Übernehmen</button></div>')}
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.pi==null||!pastImp)return;const r=pastImp[+t.dataset.pi];if(!r)return;r[t.dataset.f]=t.type==='checkbox'?t.checked:t.value});
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.pi==null||!pastImp)return;const r=pastImp[+t.dataset.pi];if(!r)return;r[t.dataset.f]=t.type==='checkbox'?t.checked:t.value});
+async function pastImpGo(){const R=(pastImp||[]).filter(r=>r.on||r.cur);if(R.some(r=>r.on&&(!r.name||!r.unitId))){toast('Bitte bei jedem angehakten Vertrag Name und Einheit angeben.');return}
+  closeModal();toast('Wird verschlüsselt gespeichert …');let nP=0,nD=0,big=[];
+  for(const r of R){const u=unitOf(r.unitId);if(!u)continue;let x=null;
+    if(r.on&&!r.cur){x=(u.past||[]).find(y=>nkey(y.tenant||'')===nkey(r.name)&&(y.start||'')===(r.start||''));
+      if(!x){x={id:uid(),tenant:r.name.trim(),start:r.start,end:r.end,oib:(r.oib||'').replace(/\D/g,''),rent:0};(u.past=u.past||[]).push(x);nP++}else{if(!x.oib&&r.oib)x.oib=r.oib;if(!x.end&&r.end)x.end=r.end}}
+    for(const f of r.files){try{const {buf,type}=await docShrink(f);if(buf.length>5*1048576){big.push(f.name);continue}const id=uid();await docPut(id,buf);S.docs=S.docs||[];
+      S.docs.push({id,unitId:u.id,title:'Ugovor '+r.name+(r.start?' '+r.start.slice(0,4):''),name:f.name,type:type||'application/octet-stream',size:buf.length,date:(r.start||todayISO().slice(0,7))+'-01',cs:r.start?r.start+'-01':'',ce:r.end?r.end+'-01':'',pastId:x?x.id:'',rpo:'ok'});nD++}catch(e){}}}
+  pastImp=null;save();render();toast(nP+' alte Mieter eingetragen, '+nD+' Verträge abgelegt.'+(big.length?' Zu groß (über 5 MB): '+big.join(', '):''))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="pastImp"],[data-act="pastImpGo"]');if(!b)return;if(b.dataset.act==='pastImp')pastImpPick();else pastImpGo()});
+/* Button und Vertrags-Links in „Alte Mieter“ */
+{const _ph=pastHtml;pastHtml=function(){let h=_ph.apply(this,arguments);
+  h=h.replace('<button class="small" data-act="pastDlg">+ Alter Mieter</button>','<span><button class="small" data-act="pastImp">Alte Verträge hochladen</button> <button class="small" data-act="pastDlg">+ Alter Mieter</button></span>');
+  return h}}
+{const _pd=pastDlg;pastDlg=function(id){_pd.apply(this,arguments);try{if(!id)return;const D=(S.docs||[]).filter(d=>d.pastId===id);if(!D.length)return;const m=$('#modal .mact');if(m)m.insertAdjacentHTML('beforebegin','<div class="form">'+D.map(d=>'<button class="small" data-act="docOpen" data-id="'+d.id+'">'+esc(d.name)+'</button>').join('')+'</div>')}catch(e){}}}
+/* Auszug: nach dem Auszugsmonat steht der Mieter automatisch bei „Alte Mieter“ */
+function pastHas(u,t,st){return (u.past||[]).some(y=>sameTenant(y.tenant||'',t)&&(!st||!y.start||y.start===st))}
+{const _r=render;render=function(){try{if(S&&S.units){const cm=RH_CM();let ch=0;S.units.forEach(u=>{if(u.tenant&&u.end&&u.end<cm&&u.outLogged!==u.tenant){if(!pastHas(u,u.tenant,u.start||'')){(u.past=u.past||[]).push({id:uid(),tenant:u.tenant,start:u.start||'',end:u.end,rent:+u.rent||0,oib:u.oib||'',keys:u.keys||null})}u.outLogged=u.tenant;ch++}});if(ch)save()}}catch(e){}return _r.apply(this,arguments)}}
+/* kein doppelter Eintrag, wenn danach ein neuer Mieter kommt */
+{const _ca4=ctrApply;ctrApply=function(unitId){const u=unitOf(unitId),n0=u?(u.past||[]).length:0;const n=_ca4.apply(this,arguments);try{if(u&&(u.past||[]).length>n0){const l=u.past[u.past.length-1];if(u.past.slice(0,-1).some(y=>sameTenant(y.tenant||'',l.tenant||'')&&(y.start||'')===(l.start||''))){u.past.pop()}delete u.outLogged}}catch(e){}return n}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="tnNew"]');if(!b)return;try{const u=unitOf(b.dataset.id),s=JSON.parse(b.dataset.s);if(u&&pastHas(u,s.tenant,s.start)){b.dataset.act='tnFix';closeModal();delete u.outLogged;render()}}catch(x){}},true);
+I18N.push(['Alte Verträge hochladen','Upload old contracts','Učitaj stare ugovore'],['Alte Verträge','Old contracts','Stari ugovori'],['Übernehmen','Apply','Preuzmi']);
