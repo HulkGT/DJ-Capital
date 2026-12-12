@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.33.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.33.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3303,3 +3303,9 @@ function pastHas(u,t,st){return (u.past||[]).some(y=>sameTenant(y.tenant||'',t)&
 {const _ca4=ctrApply;ctrApply=function(unitId){const u=unitOf(unitId),n0=u?(u.past||[]).length:0;const n=_ca4.apply(this,arguments);try{if(u&&(u.past||[]).length>n0){const l=u.past[u.past.length-1];if(u.past.slice(0,-1).some(y=>sameTenant(y.tenant||'',l.tenant||'')&&(y.start||'')===(l.start||''))){u.past.pop()}delete u.outLogged}}catch(e){}return n}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="tnNew"]');if(!b)return;try{const u=unitOf(b.dataset.id),s=JSON.parse(b.dataset.s);if(u&&pastHas(u,s.tenant,s.start)){b.dataset.act='tnFix';closeModal();delete u.outLogged;render()}}catch(x){}},true);
 I18N.push(['Alte Verträge hochladen','Upload old contracts','Učitaj stare ugovore'],['Alte Verträge','Old contracts','Stari ugovori'],['Übernehmen','Apply','Preuzmi']);
+/* ===== 1.33.1: Verträge eines ausgezogenen Mieters automatisch mit „Alte Mieter“ verknüpfen ===== */
+function pastLinkDocs(u){try{(u.past||[]).forEach(x=>{if(!x.id)x.id=uid();const a=(x.start||'0000-00'),b=(x.end||'9999-99');
+  (S.docs||[]).forEach(d=>{if(d.unitId!==u.id||d.pastId||!isCtrDoc(d))return;const m=((d.cs||d.date||'')+'').slice(0,7);if(!m)return;
+    const nm=nrm((d.title||'')+' '+(d.name||'')),tk=nrm(x.tenant||'').split(/[\s,]+/).filter(w=>w.length>=4);
+    if((m>=a&&m<=b)&&(!u.tenant||!sameTenant(u.tenant,x.tenant)||tk.some(w=>nm.includes(w))))d.pastId=x.id})})}catch(e){}}
+{const _r=render;render=function(){try{if(S&&S.units){const k=S.units.map(u=>(u.past||[]).length).join(',');if(k!==render._pk){render._pk=k;S.units.forEach(pastLinkDocs)}}}catch(e){}return _r.apply(this,arguments)}}
