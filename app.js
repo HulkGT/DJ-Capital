@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.31.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.32.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3211,3 +3211,32 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.datase
     const f=/smart|kartic|chip/i.test(d.name)?'smart':'haus';u.keys[f]=Math.max(+u.keys[f]||0,c<100?c:1);n++;return false});
   if(n){save();setTimeout(()=>toast(n+(n===1?' Schlüssel-Eintrag':' Schlüssel-Einträge')+' aus „Geräte“ in die Mieterwechsel-Checkliste übernommen.'),2200)}}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Smart-Lock-Karten/Chips','Smart lock cards/fobs','Kartice/čipovi pametne brave'],['Sonstiges (z. B. Garage, Briefkasten)','Other (e.g. garage, mailbox)','Ostalo (npr. garaža, poštanski sandučić)'],['Übergeben','Handed over','Predano'],['Bei Einzug übergeben','Handed over at move-in','Predano pri useljenju']);
+/* ===== 1.32.0: Alte Mieter unter Immobilien → Infos; OIB aus dem Vertrag; Namensänderung von Hand fragt nach ===== */
+const pastAll=()=>{const L=[];S.units.forEach(u=>(u.past||[]).forEach(x=>{if(!x.id)x.id=uid();L.push({x,u})}));return L.sort((a,b)=>(b.x.end||'').localeCompare(a.x.end||''))};
+function pastHtml(){const L=pastAll();return '<div class="h2row" style="margin-top:16px"><h3>Alte Mieter</h3><button class="small" data-act="pastDlg">+ Alter Mieter</button></div>'
+  +(L.length?'<div class="elist kvs">'+L.map(({x,u})=>'<button class="erow ebtn" data-act="pastDlg" data-id="'+x.id+'"><span><b>'+esc(x.tenant||'–')+'</b><small>'+esc(unitLabel(u))+(x.oib?' · OIB '+esc(x.oib):'')+'</small></span><span class="num">'+(x.start?mfmt(x.start):'?')+' – '+(x.end?mfmt(x.end):'?')+' ›</span></button>').join('')+'</div>':'<p class="hint">Noch keine. Zieht ein Mieter aus, landet er automatisch hier. Ältere kannst du mit „+ Alter Mieter“ nachtragen.</p>')}
+{const _vi=vInfos;vInfos=function(){return _vi.apply(this,arguments)+pastHtml()}}
+function pastDlg(id){const f=id?pastAll().find(r=>r.x.id===id):null,x=f?f.x:{},uid0=f?f.u.id:'';
+  modal('<h3>'+(f?'Alter Mieter':'Alten Mieter nachtragen')+'</h3><label>Name<input id="f-pn" value="'+esc(x.tenant||'')+'"></label><label>Einheit<select id="f-pu">'+S.units.map(u=>'<option value="'+u.id+'"'+sel(u.id===uid0)+'>'+esc(unitLabel(u))+'</option>').join('')+'</select></label><div class="grid2"><label>Von<input type="month" id="f-ps" value="'+esc(x.start||'')+'"></label><label>Bis<input type="month" id="f-pe" value="'+esc(x.end||'')+'"></label></div><label>OIB<input id="f-po" inputmode="numeric" maxlength="11" value="'+esc(x.oib||'')+'"></label>'
+   +'<div class="mact">'+(f?'<button class="danger" data-act="pastDel" data-id="'+x.id+'">Löschen</button>':'')+'<button data-act="close">Abbrechen</button><button class="primary" data-act="pastSave" data-id="'+(x.id||'')+'">Speichern</button></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="past"]');if(!b)return;const a=b.dataset.act;
+  if(a==='pastDlg')pastDlg(b.dataset.id);
+  else if(a==='pastSave'){const n=$('#f-pn').value.trim(),u=unitOf($('#f-pu').value),o=$('#f-po').value.replace(/\D/g,'');if(!n||!u){toast('Bitte Name und Einheit angeben.');return}if(o&&o.length!==11){toast('Die OIB hat 11 Ziffern.');return}
+    let x=null;if(b.dataset.id){const f=pastAll().find(r=>r.x.id===b.dataset.id);if(f){x=f.x;if(f.u.id!==u.id){f.u.past=f.u.past.filter(y=>y!==x);(u.past=u.past||[]).push(x)}}}
+    if(!x){x={id:uid()};(u.past=u.past||[]).push(x)}x.tenant=n;x.start=$('#f-ps').value;x.end=$('#f-pe').value;x.oib=o;save();closeModal();render();toast('Gespeichert.')}
+  else if(a==='pastDel'){const f=pastAll().find(r=>r.x.id===b.dataset.id);if(!f||!confirm(tr('Diesen alten Mieter löschen?')))return;f.u.past=f.u.past.filter(y=>y!==f.x);save();closeModal();render()}});
+/* OIB des Mieters aus dem Vertrag */
+{const _cp5=ctrParse;ctrParse=function(text){const o=_cp5.apply(this,arguments);try{const F=String(text||'').replace(/\s+/g,' ');const m=/OIB[:\s]*(\d{11})\s*,?\s*\(\s*(?:u\s+dalj\w*\s+tekstu|dalje)[:\s„“"]*najmoprim/i.exec(F)||/najmoprim\w*[^.]{0,160}?OIB[:\s]*(\d{11})/i.exec(F);if(m)o.oib=m[1]}catch(e){}return o}}
+CTR_F.push(['oib','OIB Mieter',v=>v]);
+{const _co3=ctrOld;ctrOld=function(u,k){return k==='oib'?(u.oib||''):_co3.apply(this,arguments)}}
+{const _ca3=ctrApply;ctrApply=function(unitId,keys){const u=unitOf(unitId),p=docPick.pending,o=p&&p.ctr,pastN=u?(u.past||[]).length:0,oldO=u&&u.oib;
+  const K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);const n=_ca3.apply(this,arguments);
+  try{if(u){if((u.past||[]).length>pastN){const l=u.past[u.past.length-1];if(oldO)l.oib=oldO;l.id=l.id||uid();u.oib=''}if(o&&o.oib&&K.includes('oib'))u.oib=o.oib}}catch(e){}return n}}
+/* Name von Hand geändert: neuer Mieter oder nur Schreibweise? */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="saveUnit"]');if(!b||!b.dataset.id)return;const u=unitOf(b.dataset.id);if(!u)return;const old=(u.tenant||'').trim(),nw=(($('#f-tenant')||{}).value||'').trim();
+  if(!old||!nw||nkey(old)===nkey(nw))return;const snap={tenant:old,start:u.start||'',end:u.end||addMonth(RH_CM(),-1),rent:+u.rent||0,oib:u.oib||'',keys:u.keys||null};
+  setTimeout(()=>modal('<h3>Neuer Mieter?</h3><p>Du hast „'+esc(old)+'“ in „'+esc(nw)+'“ geändert.</p><div class="mact"><button data-act="tnFix">Nur Schreibweise korrigiert</button><button class="primary" data-act="tnNew" data-id="'+u.id+'" data-s="'+esc(JSON.stringify(snap))+'">Neuer Mieter</button></div>'),60)},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="tnNew"],[data-act="tnFix"]');if(!b)return;
+  if(b.dataset.act==='tnNew'){const u=unitOf(b.dataset.id);if(u){const s=JSON.parse(b.dataset.s);s.id=uid();(u.past=u.past||[]).push(s);u.oib='';u.keys=null;delete u.cl;delete u.cancel;save();toast('„'+s.tenant+'“ steht jetzt unter Immobilien → Infos → Alte Mieter.')}}
+  closeModal();render()});
+I18N.push(['Alte Mieter','Former tenants','Bivši najmoprimci'],['+ Alter Mieter','+ Former tenant','+ Bivši najmoprimac'],['Alten Mieter nachtragen','Add former tenant','Dodaj bivšeg najmoprimca'],['Alter Mieter','Former tenant','Bivši najmoprimac'],['Neuer Mieter?','New tenant?','Novi najmoprimac?'],['Nur Schreibweise korrigiert','Just corrected the spelling','Samo ispravljen pravopis'],['Neuer Mieter','New tenant','Novi najmoprimac'],['Diesen alten Mieter löschen?','Delete this former tenant?','Izbrisati ovog bivšeg najmoprimca?']);
