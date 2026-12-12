@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.34.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.34.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3323,3 +3323,9 @@ async function sbSet(o){try{SYNC_BASE=sbMake(o);await idbSet(KV,'syncbase',SYNC_
   return _mi.apply(this,arguments)}}
 {const _sp=syncPush;syncPush=async function(){const r=await _sp.apply(this,arguments);try{if(loggedIn()&&!acct.dirty)await sbSet(exportS())}catch(e){}return r}}
 {const _as=applyServer;applyServer=async function(obj){const r=await _as.apply(this,arguments);try{await sbSet(exportS())}catch(e){}return r}}
+/* 1.34.1: einmalig – fehlende Reparatur aus der alten Najam-Excel (1. Kat, 09/2026) nachtragen */
+{const _r=render;render=function(){try{if(S&&S.settings&&S.units&&!S.settings.mig1341){S.settings.mig1341=1;
+  const u=S.units.find(x=>/\b1\.?\s*kat/i.test(x.name||'')&&/ben/i.test(((propOf(x.propertyId)||{}).name)||''));
+  if(u&&!(S.repairs||[]).some(r=>r.unitId===u.id&&(r.date||'').slice(0,7)==='2026-09'&&/wasch|perilic|ves/i.test(r.title||''))){
+    (S.repairs=S.repairs||[]).push({id:uid(),propertyId:u.propertyId,unitId:u.id,date:'2026-09',title:'Waschmaschine defekt',amount:249,ins:249,insPaid:true})}
+  save()}}catch(e){}return _r.apply(this,arguments)}}
