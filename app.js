@@ -2235,7 +2235,7 @@ function vAkte(){
       +'<span class="akg"><span><i>Kaution</i><b class="num">'+(u.deposit?eur(+u.deposit):'–')+'</b>'+(u.depNote?'<em>'+esc(u.depNote)+'</em>':'')+'</span>'
       +'<span><i>'+(u.end?'Auszug':'Vertrag bis')+'</i><b>'+(ce?dfmt(ce):'–')+'</b>'+(u.end&&u.cancel?'<em>gekündigt von '+(u.cancel.by==='ich'?'dir':u.cancel.by==='beide'?'beiden':'Mieter')+(u.cancel.date?' am '+dfmt(u.cancel.date):'')+'</em>':ce&&+u.renew?'<em>danach + '+(+u.renew)+' Monate</em>':'')+'</span>'
       +'<span><i>Kündigen bis</i><b>'+(k?dfmt(k):'–')+'</b>'+(+u.noticeMonths?'<em>Frist '+(+u.noticeMonths)+' Monate</em>':'')+'</span>'
-      +'<span><i>Beglaubigt</i><b>'+(u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'offen')+'</b></span></span>'+((u.past||[]).length?'<small class="akpast">Vorher: '+u.past.slice(-2).reverse().map(x=>esc(x.tenant)+(x.end?' bis '+monthLabel(x.end):'')).join(' · ')+'</small>':'')+'</button><span class="akbtns">'+(dc.filter(isCtrDoc).map((d,i)=>'<button class="small" data-act="docOpen" data-id="'+d.id+'">'+(/aneks|anhang|nachtrag|verl[äa]nger/i.test(d.title+' '+d.name)?'Aneks':'Vertrag')+' '+String((d.cs||d.date||'')).slice(0,4)+(i?'':' (aktuell)')+'</button>').join('')||(cd?'<button class="small" data-act="docOpen" data-id="'+cd.id+'">Vertrag öffnen</button>':''))+'<button class="small" data-act="cancelDlg" data-id="'+u.id+'">'+(u.end?'Kündigung ändern':'Gekündigt')+'</button></span></div>'}).join('')
+      +'<span><i>Beglaubigt</i><b>'+(u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'offen')+'</b></span></span>'+((u.past||[]).length?'<small class="akpast">Vorher: '+u.past.slice(-2).reverse().map(x=>esc(x.tenant)+(x.end?' bis '+monthLabel(x.end):'')).join(' · ')+'</small>':'')+'</button><span class="akbtns">'+((()=>{const d=dc.find(isCtrDoc)||cd;return d?'<button class="small" data-act="docOpen" data-id="'+d.id+'">Vertrag öffnen</button>':''})())+'<button class="small" data-act="cancelDlg" data-id="'+u.id+'">'+(u.end?'Kündigung ändern':'Gekündigt')+'</button></span></div>'}).join('')
     :'<div class="empty sm">Noch keine Einheit in diesem Objekt.</div>';
   /* Fixe Nebenkosten */
   const F=(S.fixcosts||[]).filter(f=>f.propertyId===p.id),fy=F.filter(f=>fxOn(f)).reduce((s,f)=>s+f.amount*f.perYear,0);
@@ -2404,7 +2404,7 @@ function ctrBox(u,o){const L=CTR_F.filter(([k])=>o[k]);if(!L.length)return '<p c
     return '<label class="mgr'+(same?' dim':'')+'"><input type="checkbox" data-ctr="'+k+'"'+(same?' disabled':' checked')+'><span class="it"><strong>'+l+': '+esc(f(o[k]))+'</strong><small>'+(same?'steht schon so drin':old!=null&&old!==''&&old!==0?'bisher: '+esc(k==='tenant'?old:f(k==='start'?old:old)):'bisher leer')+'</small></span></label>'}).join('')+'</div>'}
 async function ctrScan(unitId,files){const box=$('#ctrbox'),u=unitOf(unitId);if(!box||!u)return;const f=files.find(x=>/pdf/i.test(x.type)||/\.pdf$/i.test(x.name));
   if(!f){box.innerHTML=files.length?'<p class="hint ctrnone">Aus Fotos kann die App den Mieter noch nicht lesen. Bei einem PDF trägt sie Name, Miete und Laufzeit selbst ein.</p>':'';return}
-  box.innerHTML='<p class="hint">Vertrag wird gelesen …</p>';let o={};try{o=await ctrParseAI(await ctrText(f))}catch(e){o={}}
+  box.innerHTML='<p class="hint">Vertrag wird gelesen …</p>';let o={};try{o=await ctrParseAI(await ctrText(f).catch(()=>''),f)}catch(e){o={}}
   if(!$('#ctrbox')||!docPick.pending)return;docPick.pending.ctr=o;$('#ctrbox').innerHTML=ctrBox(u,o);
   if(o.start&&$('#f-dd'))$('#f-dd').value=o.start}
 function ctrApply(unitId,keys){const p=docPick.pending,o=p&&p.ctr,u=unitOf(unitId);if(!o||!u)return 0;let n=0;
@@ -2492,7 +2492,7 @@ function ctrGuess(text,o){const T=' '+nrm(text).replace(/[^a-z0-9.]+/g,' ')+' ',
   return bs>=3&&!tie?best:null}
 function akteUp(){const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,image/*';inp.multiple=true;
   inp.onchange=async()=>{const F=[...inp.files];if(!F.length)return;const pdf=F.find(x=>/pdf/i.test(x.type)||/\.pdf$/i.test(x.name));let o=null,g=null;
-    if(pdf){toast('Vertrag wird gelesen …');try{const t=await ctrText(pdf);o=await ctrParseAI(t);g=ctrGuess(t,o)}catch(e){o=null}}
+    if(pdf){toast('Vertrag wird gelesen …');try{const t=await ctrText(pdf).catch(()=>'');o=await ctrParseAI(t,pdf);g=ctrGuess(t,o)}catch(e){o=null}}
     const ap=akteP(),fb=g||S.units.find(u=>ap&&u.propertyId===ap.id)||S.units[0];if(!fb){toast('Lege zuerst eine Einheit an.');return}
     const title='Mietvertrag'+(o&&o.start?' '+o.start.slice(0,4):'');
     if(g&&o&&Object.keys(o).filter(k=>k!=='notar').length){ctrAuto(g.id,F,o,title);return}
@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.35.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.35.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3270,7 +3270,7 @@ function ctrGuessUnit(text){const F=nrm(String(text||'').replace(/\s+/g,' ')),R=
 let pastImp=null;
 function pastImpPick(){const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='.pdf,.docx,.odt,application/pdf';i.onchange=()=>pastImpRead([...i.files]);i.click()}
 async function pastImpRead(F){if(!F.length)return;toast('Verträge werden gelesen …');const rows=[];
-  for(const f of F){let t='';try{t=await anyText(f)}catch(e){}const o=t?await ctrParseAI(t):{},u=t?ctrGuessUnit(t):null;
+  for(const f of F){let t='';try{t=await anyText(f)}catch(e){}const o=await ctrParseAI(t,f),u=t?ctrGuessUnit(t):(o.object?ctrGuessUnit(o.object):null);
     const r={f,files:[f],name:o.tenant||'',oib:o.oib||'',start:(o.start||'').slice(0,7),end:(o.end||'').slice(0,7),unitId:u?u.id:'',read:!!t.trim()};
     const k=r.oib||(r.name?nkey(r.name):'');const same=k&&rows.find(x=>x.unitId===r.unitId&&((x.oib&&x.oib===r.oib)||(x.name&&sameTenant(x.name,r.name))));
     if(same){same.files.push(f);if(r.start&&(!same.start||r.start<same.start))same.start=r.start;if(r.end&&r.end>same.end)same.end=r.end;if(!same.oib)same.oib=r.oib}else rows.push(r)}
@@ -3333,8 +3333,13 @@ async function sbSet(o){try{SYNC_BASE=sbMake(o);await idbSet(KV,'syncbase',SYNC_
 /* ===== 1.35.0: Verträge mit KI auswerten (über den eigenen Server, Text wird dort nicht gespeichert) ===== */
 let aiOff=false;
 const COST_OK=['muell','komunal','wasser','strom','gas','pricuva','heizung','internet'];
-async function ctrParseAI(text){const o=ctrParse(text);if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)||String(text||'').trim().length<200)return o;
-  try{const j=await Promise.race([api('/ai/contract',{method:'POST',body:JSON.stringify({text:String(text).slice(0,60000)})}),new Promise((_,r)=>setTimeout(()=>r({code:'TIMEOUT'}),45000))]);const a=j&&j.data;if(!a)return o;
+async function ctrPages(file){try{const n=(file.name||'').toLowerCase(),out=[];const shot=c=>c.toDataURL('image/jpeg',.7).split(',')[1];
+  if(/^image\//.test(file.type)){const b=await createImageBitmap(file),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return [shot(c)]}
+  if(!(/pdf/.test(file.type)||/\.pdf$/.test(n)))return [];const L=await loadPdfjs(),pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  for(let i=1;i<=Math.min(pdf.numPages,6);i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2,1500/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(shot(c))}return out}catch(e){return []}}
+async function ctrParseAI(text,file){const o=ctrParse(text||'');if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false))return o;const scan=String(text||'').trim().length<200;if(scan&&!file)return o;
+  try{const body=scan?{images:await ctrPages(file)}:{text:String(text).slice(0,60000)};if(scan&&!body.images.length)return o;
+    const j=await Promise.race([api('/ai/contract',{method:'POST',body:JSON.stringify(body)}),new Promise((_,r)=>setTimeout(()=>r({code:'TIMEOUT'}),90000))]);const a=j&&j.data;if(!a)return o;
     const num=v=>{const n=typeof v==='number'?v:hrNum(String(v==null?'':v).replace(/[^\d.,-]/g,''));return isFinite(n)&&n>0?Math.round(n*100)/100:null},dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
     if(a.tenant&&String(a.tenant).trim().length>2)o.tenant=String(a.tenant).trim();
     if(/^\d{11}$/.test(String(a.tenantOib||'')))o.oib=String(a.tenantOib);
@@ -3347,7 +3352,7 @@ async function ctrParseAI(text){const o=ctrParse(text);if(aiOff||!loggedIn()||(S
     if(a.keys&&(num(a.keys.haus)||num(a.keys.smart)||a.keys.note))o.keys={haus:num(a.keys.haus)||0,smart:num(a.keys.smart)||0,note:a.keys.note?String(a.keys.note).slice(0,80):''};
     if(Array.isArray(a.tenantPays)){const c=a.tenantPays.map(x=>String(x).toLowerCase()).filter(x=>COST_OK.includes(x));if(c.length)o.costs=c}
     if(Array.isArray(a.terms)){const t=a.terms.map(x=>String(x).trim()).filter(Boolean).slice(0,12);if(t.length)o.terms=t}
-    if(a.isAmendment===true)o.amend=true;o._ai=true}
+    if(a.isAmendment===true)o.amend=true;if(a.object)o.object=String(a.object).slice(0,200);o._ai=true}
   catch(e){if(e&&(e.status===501||e.code==='NO_AI'))aiOff=true}
   return o}
 /* Verlängerung und Sonderregeln übernehmen */
