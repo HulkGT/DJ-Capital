@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.33.1. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.33.2. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3287,7 +3287,7 @@ async function pastImpGo(){const R=(pastImp||[]).filter(r=>r.on||r.cur);if(R.som
   for(const r of R){const u=unitOf(r.unitId);if(!u)continue;let x=null;
     if(r.on&&!r.cur){x=(u.past||[]).find(y=>nkey(y.tenant||'')===nkey(r.name)&&(y.start||'')===(r.start||''));
       if(!x){x={id:uid(),tenant:r.name.trim(),start:r.start,end:r.end,oib:(r.oib||'').replace(/\D/g,''),rent:0};(u.past=u.past||[]).push(x);nP++}else{if(!x.oib&&r.oib)x.oib=r.oib;if(!x.end&&r.end)x.end=r.end}}
-    for(const f of r.files){try{const {buf,type}=await docShrink(f);if(buf.length>5*1048576){big.push(f.name);continue}const id=uid();await docPut(id,buf);S.docs=S.docs||[];
+    for(const f of r.files){try{const {buf,type}=await docShrink(f);if(buf.length>5*1048576){big.push(f.name);continue}if((S.docs||[]).some(d=>d.unitId===u.id&&d.size===buf.length)){if(x&&!(S.docs.find(d=>d.unitId===u.id&&d.size===buf.length)||{}).pastId)S.docs.find(d=>d.unitId===u.id&&d.size===buf.length).pastId=x.id;continue}const id=uid();await docPut(id,buf);S.docs=S.docs||[];
       S.docs.push({id,unitId:u.id,title:'Ugovor '+r.name+(r.start?' '+r.start.slice(0,4):''),name:f.name,type:type||'application/octet-stream',size:buf.length,date:(r.start||todayISO().slice(0,7))+'-01',cs:r.start?r.start+'-01':'',ce:r.end?r.end+'-01':'',pastId:x?x.id:'',rpo:'ok'});nD++}catch(e){}}}
   pastImp=null;save();render();toast(nP+' alte Mieter eingetragen, '+nD+' Verträge abgelegt.'+(big.length?' Zu groß (über 5 MB): '+big.join(', '):''))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="pastImp"],[data-act="pastImpGo"]');if(!b)return;if(b.dataset.act==='pastImp')pastImpPick();else pastImpGo()});
