@@ -2853,7 +2853,7 @@ function remPushBox(){const li=loggedIn(),perm=window.Notification?Notification.
   const ok=li&&perm==='granted'&&sub,row=(c,t)=>'<li class="'+(c?'pos':'neg')+'">'+(c?'✓ ':'✗ ')+t+'</li>';
   return '<section class="card rempush"><b>Mitteilungen aufs Handy: '+(ok?'<span class="pos">eingeschaltet</span>':'<span class="neg">nicht bereit</span>')+'</b><ul>'
     +row(li,'Angemeldet')+row(perm==='granted','Mitteilungen im Handy erlaubt'+(perm==='denied'?' (blockiert – in den Handy-Einstellungen für My Capital erlauben)':''))+row(sub,'Dieses Handy beim Server angemeldet')+'</ul>'
-    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.30.4. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
+    +'<div class="mact">'+(li&&!ok&&perm!=='denied'?'<button class="primary" data-act="pushOn">Einschalten</button>':'')+(ok?'<button data-act="pushTest">Test-Mitteilung senden</button>':'')+'</div><small class="hint">Version 1.31.0. Der Test zeigt „Neue Rechnung eingegangen“ – das ist nur der Test.</small></section>'}
 
 /* 1.22.3: Handy beim Server anmelden – bei Problemen mit ganz neuer Push-Adresse */
 async function pushResub(fresh){if(!loggedIn()||!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Dieses Handy oder dieser Browser kann keine Mitteilungen.');
@@ -3183,3 +3183,31 @@ function sameTenant(a,b){if(!a||!b)return false;if(nkey(a)===nkey(b))return true
     const n=document.querySelectorAll('#modal [data-dup]:checked').length,g=document.querySelector('#modal [data-act="dupGo"]');if(g)g.textContent=n?n+' Einträge löschen':'Übernehmen'};
   document.querySelectorAll('#modal [data-orph]').forEach(s=>s.addEventListener('change',sync));sync()}catch(e){}return r}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="dupGo"]');if(!b)return;let m=0;try{document.querySelectorAll('#modal [data-orph]').forEach(s=>{if(!s.value)return;(S.devices||[]).forEach(d=>{if((d.unitId||'-')===s.dataset.orph){d.unitId=s.value;m++}})});if(m)setTimeout(()=>toast(m+' Geräte zugeordnet.'),300)}catch(x){}},true);
+/* ===== 1.31.0: Schlüssel in der Mieterwechsel-Checkliste (Anzahl), aus dem Vertrag lesbar; Doppelerkennung Geräte erweitert ===== */
+DEV_SYN.forEach(g=>{if(g[0]==='uberdachungnadstresnica')g.push('ueberdachungnadstresnica','ueberdachung');if(g[0]==='smartlockschlussel')g.push('smartlockschluessel','smartlockkey','smartlockkeys','smartlockkljuc','smartkey')});
+const KEY_W={jedan:1,jedna:1,jednu:1,jedno:1,dva:2,dvije:2,dvoje:2,tri:3,troje:3,[`četiri`]:4,cetiri:4,pet:5,ein:1,eine:1,einen:1,eins:1,zwei:2,drei:3,vier:4,['fünf']:5,fuenf:5,one:1,two:2,three:3,four:4,five:5};
+const keyTxt=k=>{if(!k)return '';const a=[];if(+k.haus)a.push(k.haus+' '+(k.haus==1?'Schlüssel':'Schlüssel'));if(+k.smart)a.push(k.smart+' Smart-Lock-'+(k.smart==1?'Karte/Chip':'Karten/Chips'));if(k.note)a.push(k.note);return a.join(', ')};
+const KEY_DEV=/schl[uü]e?ssel|\bkeys?\b|klju[cč]/i;
+function ctrKeys(text){const F=String(text||'').replace(/\s+/g,' ').toLowerCase(),N='(\\d{1,2}|'+Object.keys(KEY_W).join('|')+')',o={};
+  const num=v=>/^\d+$/.test(v)?+v:KEY_W[v]||0;
+  let m=new RegExp(N+'\\s*(?:\\([^)]{0,20}\\)\\s*)?(?:komad\\w*\\s+|stück\\s+)?(?:pametn\\w*\\s+)?(?:kartic\\w*|[cč]ip\\w*|privjes\\w*|transponder\\w*|smart[- ]?lock[- ]?\\w*|chipkarte\\w*|chips?\\b)','i').exec(F);if(m&&num(m[1]))o.smart=num(m[1]);
+  m=new RegExp(N+'\\s*(?:\\([^)]{0,20}\\)\\s*)?(?:komad\\w*\\s+|stück\\s+)?(?:\\bklju[cč]\\w*|schl[üu]e?ssel\\w*|\\bkeys?\\b)','i').exec(F);if(m&&num(m[1]))o.haus=num(m[1]);
+  return o.haus||o.smart?o:null}
+CTR_F.push(['keys','Schlüssel',v=>keyTxt(v)]);
+{const _co2=ctrOld;ctrOld=function(u,k){return k==='keys'?keyTxt(u.keys):_co2.apply(this,arguments)}}
+{const _cs=ctrSame;ctrSame=function(u,k,v){return k==='keys'?keyTxt(u.keys)===keyTxt(v):_cs.apply(this,arguments)}}
+{const _cp4=ctrParse;ctrParse=function(text){const o=_cp4.apply(this,arguments);try{const k=ctrKeys(text);if(k)o.keys=k}catch(e){}return o}}
+{const _ca2=ctrApply;ctrApply=function(unitId,keys){const u=unitOf(unitId),p=docPick.pending,o=p&&p.ctr,pastN=u?(u.past||[]).length:0,oldK=u&&u.keys;
+  const K=keys||[...document.querySelectorAll('#modal [data-ctr]')].filter(c=>c.checked&&!c.disabled).map(c=>c.dataset.ctr);const n=_ca2.apply(this,arguments);
+  try{if(u){if((u.past||[]).length>pastN){if(oldK)u.past[u.past.length-1].keys=oldK;u.keys=null}if(o&&o.keys&&K.includes('keys'))u.keys=Object.assign({},o.keys,{date:o.start||todayISO()})}}catch(e){}return n}}
+/* Checkliste: Anzahl bei „Schlüssel“ */
+{const _cl=clDlg;clDlg=function(id,kind){_cl.apply(this,arguments);try{const u=unitOf(id),r=document.querySelector('#modal [data-cl="schluessel"]');if(!u||!r)return;const lab=r.closest('label'),k=u.keys||{},ein=r.dataset.k==='einzug';
+  if(!ein){const sp=lab.querySelector('span');if(sp&&keyTxt(k))sp.insertAdjacentHTML('afterbegin','<b>'+esc(keyTxt(k))+'</b> · ')}
+  lab.insertAdjacentHTML('afterend','<div class="grid2 keyrow" style="margin:4px 0 10px 30px"><label>'+(ein?'Übergeben':'Bei Einzug übergeben')+': Schlüssel<input type="number" min="0" inputmode="numeric" data-key="haus" data-id="'+id+'" value="'+(+k.haus||'')+'"></label><label>Smart-Lock-Karten/Chips<input type="number" min="0" inputmode="numeric" data-key="smart" data-id="'+id+'" value="'+(+k.smart||'')+'"></label><label style="grid-column:1/-1">Sonstiges (z. B. Garage, Briefkasten)<input data-key="note" data-id="'+id+'" value="'+esc(k.note||'')+'"></label></div>')}catch(e){}}}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.key)return;const u=unitOf(t.dataset.id);if(!u)return;u.keys=u.keys||{};const f=t.dataset.key;u.keys[f]=f==='note'?t.value.trim():Math.max(0,parseInt(t.value||'0',10)||0);if(!u.keys.date)u.keys.date=todayISO();save()});
+/* bisherige Schlüssel-Einträge unter „Geräte“ einmal in die Checkliste übernehmen */
+{const _r=render;render=function(){try{if(S&&S.settings&&S.devices&&!S.settings.mig1310){S.settings.mig1310=1;let n=0;
+  S.devices=S.devices.filter(d=>{if(!KEY_DEV.test(d.name||'')||/klima|schloss\s*tausch/i.test(d.name))return true;const u=unitOf(d.unitId);if(!u)return true;const c=parseInt(String(d.year||'').match(/\d+/)||'1',10)||1;u.keys=u.keys||{};
+    const f=/smart|kartic|chip/i.test(d.name)?'smart':'haus';u.keys[f]=Math.max(+u.keys[f]||0,c<100?c:1);n++;return false});
+  if(n){save();setTimeout(()=>toast(n+(n===1?' Schlüssel-Eintrag':' Schlüssel-Einträge')+' aus „Geräte“ in die Mieterwechsel-Checkliste übernommen.'),2200)}}}catch(e){}return _r.apply(this,arguments)}}
+I18N.push(['Smart-Lock-Karten/Chips','Smart lock cards/fobs','Kartice/čipovi pametne brave'],['Sonstiges (z. B. Garage, Briefkasten)','Other (e.g. garage, mailbox)','Ostalo (npr. garaža, poštanski sandučić)'],['Übergeben','Handed over','Predano'],['Bei Einzug übergeben','Handed over at move-in','Predano pri useljenju']);
