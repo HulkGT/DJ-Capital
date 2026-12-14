@@ -1527,7 +1527,7 @@ async function bkInbox(){if(bkInboxBusy||!loggedIn()||!acct.bank||!bk().ek)retur
 function bkSchedInfo(){if(!loggedIn()||!acct.bank||!bk().conns.length)return '';const b=bk();
   const errs=b.conns.filter(c=>c.lastErr&&c.err!=='expired');
   return '<section class="group"><h3>Automatischer Abruf</h3>'+(bkSched.active?'<p class="hint">Die Umsätze werden täglich um '+(bkSched.hours||[]).map(h=>h+':00').join(', ')+' Uhr abgerufen und verschlüsselt für dich bereitgelegt. Nächster Abruf: '+bkNextRun()+'.</p>'
-    :bkSched.ok===false?'<p class="hint">Der Server unterstützt den automatischen Abruf noch nicht. Bis dahin ruft die App beim Öffnen ab.</p>':'<p class="hint">Wird eingerichtet …</p>')
+    :bkSched.ok===false?'<p class="hint">Der Server unterstützt den automatischen Abruf noch nicht. Bis dahin ruft die App beim Öffnen ab.</p>':(localStorage.getItem('djc-sched')?'<p class="hint">Automatischer Abruf ist eingerichtet. Uhrzeiten werden geladen …</p>':'<p class="hint">Wird eingerichtet …</p>'))
     +errs.map(c=>'<p class="hint neg">'+esc(c.aspsp.name)+': '+(c.lastErr==='NETWORK'?'Beim letzten Abruf brach die Verbindung zum Server ab.':'Beim letzten Abruf kam ein Fehler von der Bank ('+esc(c.lastErr)+(c.lastMsg?': '+esc(c.lastMsg):'')+'). Meist ist das vorübergehend.')+'</p>').join('')
     +(bkSched.active?'<button class="small" data-act="bkRun">Jetzt abrufen</button>':'')+'</section>'}
 function bkFuzzy(accId,amount,date,used,pred){const d0=Date.parse(date);
@@ -1565,7 +1565,7 @@ function bankAfterBoot(){if(BK_CB&&!bankAfterBoot.done){bankAfterBoot.done=true;
   if(bankAfterBoot.done)return;bankAfterBoot.done=true;
   bkAuto();if(typeof mailPull==='function')setTimeout(()=>{mailPull();invSync()},1500)}
 async function bkAuto(){if(!bkReady()||!bk().conns.length)return;
-  if(loggedIn()){await bkSchedPush(false);await bkInbox();
+  if(loggedIn()){await bkSchedPush(false);try{if(!locked&&!authOpen)render()}catch(e){}await bkInbox();
     if(bkSched.active&&bkSched.last_run&&Date.now()-bkSched.last_run<16*3600e3)return}
   if(loggedIn()&&bkSched.active){if(Date.now()-(bk().lastFetch||0)>4*3600e3)bkRun(false);return}
   if(Date.now()-(bk().lastFetch||0)>4*3600e3)bkFetch(false)}
@@ -3394,7 +3394,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.36.4';
+const APP_VER='1.36.5';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
