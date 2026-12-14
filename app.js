@@ -230,9 +230,12 @@ const accValue=a=>{const h=(a.history||[]).slice().sort((x,y)=>x.date.localeComp
 const accValueAt=(a,d)=>{let v=0;(a.history||[]).forEach(h=>{if(h.date<=d)v=h.value});const f=(a.history||[]).filter(h=>h.date<=d).sort((x,y)=>x.date.localeCompare(y.date));return f.length?f[f.length-1].value:0};
 const propTotal=()=>0;
 const accTotal=()=>accsVis().reduce((s,a)=>s+((accValue(a)||{}).value||0),0);
-function worthSeries(){
+/* 1.37.1: fehlt einem Konto ein früher Stand, zählt sein erster bekannter Stand statt 0 */
+function accValueAtB(a,d){const H=(a.history||[]).slice().sort((x,y)=>x.date.localeCompare(y.date));if(!H.length)return 0;let v=H[0].value;H.forEach(h=>{if(h.date<=d)v=h.value});return v}
+function accsNoStart(){const y0=(+todayISO().slice(0,4)-1)+'-12-31';return accsVis().filter(a=>(a.history||[]).length&&!(a.history||[]).some(h=>h.date<=y0))}
+function worthSeries(bf){
   const A=accsVis(),dates=[...new Set(A.flatMap(a=>(a.history||[]).map(h=>h.date)))].sort();
-  return dates.map(d=>({date:d,value:A.reduce((s,a)=>s+accValueAt(a,d),0)+propTotal()}));
+  return dates.map(d=>({date:d,value:A.reduce((s,a)=>s+(bf?accValueAtB(a,d):accValueAt(a,d)),0)+propTotal()}));
 }
 const isInc=t=>t.type==='rent'||t.type==='income';
 const monthTx=ym=>S.txs.filter(t=>(t.type==='rent'?(t.forMonth||monthOf(t.date)):monthOf(t.date))===ym);
@@ -556,13 +559,13 @@ function chart(series){
 /* ---------- Übersicht ---------- */
 function vStart(){
   const total=accTotal()+propTotal(),ser=worthSeries();
-  const prevY=ser.filter(s=>s.date.endsWith('-12-31')&&s.date<todayISO().slice(0,4)+'-01-01').pop();
+  const prevY=worthSeries(1).filter(s=>s.date.endsWith('-12-31')&&s.date<todayISO().slice(0,4)+'-01-01').pop();
   const diff=prevY?total-prevY.value:null;
   const yr=ui.per==='y';let m;if(yr){const y=String(ui.year),l=S.txs.filter(t=>(t.type==='rent'?(t.forMonth||t.date):t.date).startsWith(y));m={l,inc:l.filter(isInc).reduce((s,t)=>s+t.amount,0),out:-l.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0)}}else m=monthSums(ui.month);const rest=m.inc-m.out;
   const cats=byCat(m.l.filter(t=>t.type==='expense')).slice(0,4),cmax=cats.length?cats[0][1]:1;
   const openN=S.txs.filter(t=>t.type==='open').length;
   return (openN?'<a class="notice" href="#geld" data-act="goOpen">'+openN+' Umsätze warten auf Zuordnung <span>›</span></a>':'')
-  +installCard()+'<section class="hero whero"><div class="hl">Gesamtvermögen</div><div class="hv num">'+eur(Math.round(total))+'</div>'+(diff!=null?'<div class="hsub '+(diff>=0?'pos':'neg')+'">'+(diff>=0?'▲ +':'▼ −')+eur(Math.abs(Math.round(diff)))+(prevY&&prevY.value>0?' ('+(Math.abs(diff)/prevY.value*100).toFixed(1).replace('.',',')+' %)':'')+' seit Jahresbeginn</div>':'')+creditHero(total)+'<div class="wchart">'+heroChart(ser,total)+'</div>'+areaChips()+'<div class="hbtn"><button class="pillb" data-act="upAuszug">'+ICON.up+'Kontoauszug</button><button class="pillb" data-act="upBeleg">'+ICON.up+'Beleg</button></div>'
+  +installCard()+'<section class="hero whero"><div class="hl">Gesamtvermögen</div><div class="hv num">'+eur(Math.round(total))+'</div>'+(diff!=null?'<div class="hsub '+(diff>=0?'pos':'neg')+'">'+(diff>=0?'▲ +':'▼ −')+eur(Math.abs(Math.round(diff)))+(prevY&&prevY.value>0?' ('+(Math.abs(diff)/prevY.value*100).toFixed(1).replace('.',',')+' %)':'')+' seit Jahresbeginn</div>':'')+creditHero(total)+'<div class="wchart">'+heroChart(ser,total)+'</div>'+(accsNoStart().length?'<p class="hint">Stand vom 31.12.'+(+todayISO().slice(0,4)-1)+' fehlt bei: '+esc(accsNoStart().map(a=>a.name).join(', '))+'. Bis du ihn unter Konten nachträgst, rechnet die App dort mit dem ersten bekannten Stand.</p>':'')+areaChips()+'<div class="hbtn"><button class="pillb" data-act="upAuszug">'+ICON.up+'Kontoauszug</button><button class="pillb" data-act="upBeleg">'+ICON.up+'Beleg</button></div>'
   +'</section>'+billCard()+ampelCard()+wishCard()+remindCard()
   +'<div class="seg"><button data-act="per" data-v="m"'+(yr?'':' class="on"')+'>Monat</button><button data-act="per" data-v="y"'+(yr?' class="on"':'')+'>Jahr</button></div>'
   +(yr?'<div class="mbar"><button class="ic" data-act="yearPrev" aria-label="Vorjahr">‹</button><strong>'+ui.year+'</strong><button class="ic" data-act="yearNext" aria-label="Nächstes Jahr">›</button></div>':monthBar())
@@ -3395,7 +3398,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.37.0';
+const APP_VER='1.37.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3408,7 +3411,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appRe
 I18N.push(['Neu laden','Reload','Ponovno učitaj'],['Hochgeladene einsortieren','Sort uploaded contracts','Razvrstaj učitane ugovore']);
 
 /* 1.37.0: Verlauf nur fürs laufende Jahr – grün über, rot unter dem Stand vom Jahresbeginn */
-function yearChart(ser,total){const T=todayISO(),Yr=T.slice(0,4),y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
+function yearChart(ser,total){ser=worthSeries(1);const T=todayISO(),Yr=T.slice(0,4),y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
   let base=null;ser.forEach(s=>{if(s.date<Yr+'-01-01')base=s.value});
   const inY=ser.filter(s=>s.date>=Yr+'-01-01'&&s.date<T);if(base==null){if(!inY.length)return '';base=inY[0].value}
   const pts0=[{date:Yr+'-01-01',value:base}].concat(inY,[{date:T,value:total}]);
