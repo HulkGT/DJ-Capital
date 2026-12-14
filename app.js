@@ -233,6 +233,7 @@ const accTotal=()=>accsVis().reduce((s,a)=>s+((accValue(a)||{}).value||0),0);
 /* 1.37.1: fehlt einem Konto ein früher Stand, zählt sein erster bekannter Stand statt 0 */
 function accValueAtB(a,d){const H=(a.history||[]).slice().sort((x,y)=>x.date.localeCompare(y.date));if(!H.length)return 0;let v=H[0].value;H.forEach(h=>{if(h.date<=d)v=h.value});return v}
 function accsNoStart(){const y0=(+todayISO().slice(0,4)-1)+'-12-31';return accsVis().filter(a=>(a.history||[]).length&&!(a.history||[]).some(h=>h.date<=y0))}
+function yearStartTotal(){const d=(+todayISO().slice(0,4)-1)+'-12-31',A=accsVis();if(!A.some(a=>(a.history||[]).length))return null;return A.reduce((t,a)=>t+accValueAtB(a,d),0)+propTotal()}
 function worthSeries(bf){
   const A=accsVis(),dates=[...new Set(A.flatMap(a=>(a.history||[]).map(h=>h.date)))].sort();
   return dates.map(d=>({date:d,value:A.reduce((s,a)=>s+(bf?accValueAtB(a,d):accValueAt(a,d)),0)+propTotal()}));
@@ -559,7 +560,7 @@ function chart(series){
 /* ---------- Übersicht ---------- */
 function vStart(){
   const total=accTotal()+propTotal(),ser=worthSeries();
-  const prevY=worthSeries(1).filter(s=>s.date.endsWith('-12-31')&&s.date<todayISO().slice(0,4)+'-01-01').pop();
+  const ys=yearStartTotal(),prevY=ys==null?null:{value:ys};
   const diff=prevY?total-prevY.value:null;
   const yr=ui.per==='y';let m;if(yr){const y=String(ui.year),l=S.txs.filter(t=>(t.type==='rent'?(t.forMonth||t.date):t.date).startsWith(y));m={l,inc:l.filter(isInc).reduce((s,t)=>s+t.amount,0),out:-l.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0)}}else m=monthSums(ui.month);const rest=m.inc-m.out;
   const cats=byCat(m.l.filter(t=>t.type==='expense')).slice(0,4),cmax=cats.length?cats[0][1]:1;
@@ -2461,7 +2462,7 @@ accDetail=function(id){const a=accOf(id);if(!a)return;balSort(a);const H=a.histo
   +(a.note?'<p class="note">'+esc(a.note)+'</p>':'')
   +'<div class="mact"><button class="danger" data-act="delAcc" data-id="'+a.id+'">Löschen</button><button data-act="editAcc" data-id="'+a.id+'">Umbenennen</button></div>')};
 /* Übersicht: Kurve antippen wechselt zu Jahresbalken */
-function heroChart(ser,total){const full=ser.concat(ser.length?[{date:todayISO(),value:total}]:[]);const at=d=>{let v=null;ser.forEach(s=>{if(s.date<=d)v=s.value});return v};
+function heroChart(ser,total){ser=worthSeries(1);const full=ser.concat(ser.length?[{date:todayISO(),value:total}]:[]);const at=d=>{let v=null;ser.forEach(s=>{if(s.date<=d)v=s.value});return v};
   const cy=+todayISO().slice(0,4),Y=[];if(ser.length)for(let y=+ser[0].date.slice(0,4);y<cy;y++){const v=at(y+'-12-31');if(v!=null)Y.push({l:String(y),v})}
   const canY=Y.length>=1,mode=ui.hchart==='k'&&accsVis().length>1?'k':canY&&ui.hchart==='y'?'y':'l';if(!canY&&full.length<2&&!yearChart(ser,total))return '';
   const body=mode==='k'?accLinesChart(total):mode==='y'?yearBars(Y.concat([{l:'Heute',v:total,now:1}])):(yearChart(ser,total)||chart(full));if(!body)return '';
@@ -3398,7 +3399,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.38.0';
+const APP_VER='1.38.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3412,7 +3413,7 @@ I18N.push(['Neu laden','Reload','Ponovno učitaj'],['Hochgeladene einsortieren',
 
 /* 1.37.0: Verlauf nur fürs laufende Jahr – grün über, rot unter dem Stand vom Jahresbeginn */
 function yearChart(ser,total){ser=worthSeries(1);const T=todayISO(),Yr=T.slice(0,4),y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
-  let base=null;ser.forEach(s=>{if(s.date<Yr+'-01-01')base=s.value});
+  let base=yearStartTotal();
   const inY=ser.filter(s=>s.date>=Yr+'-01-01'&&s.date<T);if(base==null){if(!inY.length)return '';base=inY[0].value}
   const pts0=[{date:Yr+'-01-01',value:base}].concat(inY,[{date:T,value:total}]);
   const W=320,H=132,L=6,R=6,top=30,bot=20,vals=pts0.map(p=>p.value);let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||Math.abs(base)*.02||1)*.18;mn-=pad;mx+=pad;
@@ -3446,7 +3447,7 @@ function accLinesChart(total){const T=todayISO(),Yr=T.slice(0,4),A=accsVis();if(
   const D=[(+Yr-1)+'-12-31'];for(let m=1;m<12;m++){const d=new Date(Date.UTC(+Yr,m,0)).toISOString().slice(0,10);if(d<T)D.push(d)}D.push(T);
   const pr=propTotal();const S2=A.map((a,i)=>({a,c:ACC_COL[i%ACC_COL.length],v:D.map((d,j)=>j===D.length-1?((accValue(a)||{}).value||0):accValueAtB(a,d))})).sort((x,y)=>y.v[y.v.length-1]-x.v[x.v.length-1]);
   S2.forEach((x,i)=>x.c=ACC_COL[i%ACC_COL.length]);
-  const tot=D.map((_,j)=>S2.reduce((s,x)=>s+x.v[j],0)+pr);tot[tot.length-1]=total;
+  const tot=D.map((_,j)=>S2.reduce((s,x)=>s+x.v[j],0)+pr);tot[tot.length-1]=total;{const ys=yearStartTotal();if(ys!=null)tot[0]=ys}
   const W=320,H=170,L=6,R=44,top=12,bot=22,y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
   const all=tot.concat(...S2.map(x=>x.v)),mn=Math.min(0,...all),mx=Math.max(...all)*1.08||1;
   const X=d=>L+(Date.parse(d)-y0)/(y1-y0)*(W-L-R),Y=v=>top+(1-(v-mn)/(mx-mn))*(H-top-bot);
