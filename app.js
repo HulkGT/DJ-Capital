@@ -2463,9 +2463,9 @@ accDetail=function(id){const a=accOf(id);if(!a)return;balSort(a);const H=a.histo
 /* Übersicht: Kurve antippen wechselt zu Jahresbalken */
 function heroChart(ser,total){const full=ser.concat(ser.length?[{date:todayISO(),value:total}]:[]);const at=d=>{let v=null;ser.forEach(s=>{if(s.date<=d)v=s.value});return v};
   const cy=+todayISO().slice(0,4),Y=[];if(ser.length)for(let y=+ser[0].date.slice(0,4);y<cy;y++){const v=at(y+'-12-31');if(v!=null)Y.push({l:String(y),v})}
-  const canY=Y.length>=1,mode=canY&&ui.hchart==='y'?'y':'l';if(!canY&&full.length<2&&!yearChart(ser,total))return '';
-  const body=mode==='y'?yearBars(Y.concat([{l:'Heute',v:total,now:1}])):(yearChart(ser,total)||chart(full));if(!body)return '';
-  return '<button class="chartbtn" data-act="hchart" aria-label="Ansicht wechseln">'+body+(canY?'<span class="cmode"><i'+(mode==='l'?' class="on"':'')+'>Verlauf</i><i'+(mode==='y'?' class="on"':'')+'>Jahre</i></span>':'')+'</button>'}
+  const canY=Y.length>=1,mode=ui.hchart==='k'&&accsVis().length>1?'k':canY&&ui.hchart==='y'?'y':'l';if(!canY&&full.length<2&&!yearChart(ser,total))return '';
+  const body=mode==='k'?accLinesChart(total):mode==='y'?yearBars(Y.concat([{l:'Heute',v:total,now:1}])):(yearChart(ser,total)||chart(full));if(!body)return '';
+  return '<button class="chartbtn" data-act="hchart" aria-label="Ansicht wechseln">'+body+'<span class="cmode"><i'+(mode==='l'?' class="on"':'')+'>Verlauf</i>'+(accsVis().length>1?'<i'+(mode==='k'?' class="on"':'')+'>Konten</i>':'')+(canY?'<i'+(mode==='y'?' class="on"':'')+'>Jahre</i>':'')+'</span>'+'</button>'}
 function kfmt(v){const a=Math.abs(v);return (v<0?'−':'')+(a>=1e6?(a/1e6).toFixed(1).replace('.',',')+' Mio':a>=1e4?Math.round(a/1e3)+'k':a>=1e3?(a/1e3).toFixed(1).replace('.',',')+'k':Math.round(a))}
 function yearBars(B){B=B.slice(-6);const W=320,H=120,top=26,bot=18,n=B.length,gap=10,bw=Math.min(46,(W-gap*(n+1))/n),mx=Math.max(...B.map(b=>b.v),1),mn=Math.min(0,...B.map(b=>b.v));const sc=v=>(H-bot)-(v-mn)/(mx-mn||1)*(H-bot-top);
   const x0=(W-(n*bw+(n-1)*gap))/2;
@@ -2507,7 +2507,7 @@ function trashPush(kind,item){S.trash=(S.trash||[]).filter(x=>Date.now()-x.at<5*
 function trashHtml(){const L=(S.trash||[]).filter(x=>Date.now()-x.at<5*864e5);if(!L.length)return '';
   return '<div class="rgh">Papierkorb · 5 Tage</div><div class="elist trash">'+L.slice().reverse().map(x=>'<div class="erow"><span><b>'+esc(x.item.title||'')+'</b><small>'+(x.item.date?'Termin '+dfmt(x.item.date)+' · ':'')+'entfernt '+dfmt(new Date(x.at).toISOString().slice(0,10))+'</small></span><button class="small" data-act="trashBack" data-id="'+x.id+'">Wiederherstellen</button></div>').join('')+'</div>'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
-  if(a==='hchart'){ui.hchart=ui.hchart==='y'?'l':'y';saveUi();render()}
+  if(a==='hchart'){const o=['l'];if(accsVis().length>1)o.push('k');o.push('y');const i=o.indexOf(ui.hchart||'l');ui.hchart=o[(i+1)%o.length];saveUi();render()}
   else if(a==='akteUp')akteUp();
   else if(a==='cancelDlg')cancelDlg(id);
   else if(a==='cancelSave'){const u=unitOf(id),m=$('#f-cend').value;if(!/^\d{4}-\d{2}$/.test(m)){toast('Bitte den Monat des Auszugs wählen.');return}u.end=m;u.cancel={by:$('#f-cby').value,date:$('#f-cdate').value||todayISO()};closeModal();save();render();toast('Gekündigt zum '+dfmt(curEnd(u))+'.')}
@@ -3398,7 +3398,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.37.1';
+const APP_VER='1.38.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3439,3 +3439,28 @@ function yearChart(ser,total){ser=worthSeries(1);const T=todayISO(),Yr=T.slice(0
    +'<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="4.5" fill="'+col+'" stroke="var(--surface)" stroke-width="2"/>'
    +'<g transform="translate('+lx.toFixed(1)+',6)"><rect x="-56" y="0" width="112" height="19" rx="9.5" fill="'+col+'" opacity=".16"/><text x="0" y="13.5" text-anchor="middle" class="ct ytag" fill="'+col+'" style="fill:'+col+'">'+esc(lbl)+'</text></g>'
    +'</svg>'}
+
+/* 1.38.0: Konten-Ansicht – eine Linie pro Konto plus weiße Gesamtlinie, laufendes Jahr */
+const ACC_COL=['#6cb8ff','#3ddc97','#ffb02e','#b9a6ff','#ff8a66','#2dd4bf','#f472b6','#ffc94d'];
+function accLinesChart(total){const T=todayISO(),Yr=T.slice(0,4),A=accsVis();if(A.length<2)return '';
+  const D=[(+Yr-1)+'-12-31'];for(let m=1;m<12;m++){const d=new Date(Date.UTC(+Yr,m,0)).toISOString().slice(0,10);if(d<T)D.push(d)}D.push(T);
+  const pr=propTotal();const S2=A.map((a,i)=>({a,c:ACC_COL[i%ACC_COL.length],v:D.map((d,j)=>j===D.length-1?((accValue(a)||{}).value||0):accValueAtB(a,d))})).sort((x,y)=>y.v[y.v.length-1]-x.v[x.v.length-1]);
+  S2.forEach((x,i)=>x.c=ACC_COL[i%ACC_COL.length]);
+  const tot=D.map((_,j)=>S2.reduce((s,x)=>s+x.v[j],0)+pr);tot[tot.length-1]=total;
+  const W=320,H=170,L=6,R=44,top=12,bot=22,y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
+  const all=tot.concat(...S2.map(x=>x.v)),mn=Math.min(0,...all),mx=Math.max(...all)*1.08||1;
+  const X=d=>L+(Date.parse(d)-y0)/(y1-y0)*(W-L-R),Y=v=>top+(1-(v-mn)/(mx-mn))*(H-top-bot);
+  const pl=v=>v.map((x,j)=>X(j?D[j]:Yr+'-01-01').toFixed(1)+','+Y(x).toFixed(1)).join(' ');
+  const MM=['J','F','M','A','M','J','J','A','S','O','N','D'];let g='';
+  for(let m=0;m<12;m++){const d=Yr+'-'+String(m+1).padStart(2,'0')+'-01',x=X(d),xm=X(Yr+'-'+String(m+1).padStart(2,'0')+'-15');g+=(m?'<line x1="'+x.toFixed(1)+'" y1="'+top+'" x2="'+x.toFixed(1)+'" y2="'+(H-bot)+'" stroke="var(--line)" stroke-width=".6" opacity=".55"/>':'')+'<text x="'+xm.toFixed(1)+'" y="'+(H-6)+'" class="ct" text-anchor="middle"'+(d<=T?'':' opacity=".4"')+'>'+MM[m]+'</text>'}
+  const lx=X(T),tp=pl(tot),ty0=Y(tot[0]);
+  let ends=[{c:'var(--ink)',v:tot}].concat(S2).map(x=>({c:x.c,val:x.v[x.v.length-1],y:Y(x.v[x.v.length-1])})).sort((p,q)=>p.y-q.y);
+  for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<11)ends[i].y=ends[i-1].y+11;
+  const svg='<svg class="chart achart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Konten im Jahr '+Yr+'"><defs><linearGradient id="atg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ink)" stop-opacity=".14"/><stop offset="1" stop-color="var(--ink)" stop-opacity="0"/></linearGradient></defs>'+g
+   +'<polygon points="'+X(Yr+'-01-01').toFixed(1)+','+(H-bot)+' '+tp+' '+lx.toFixed(1)+','+(H-bot)+'" fill="url(#atg)"/>'
+   +'<line x1="'+L+'" y1="'+ty0.toFixed(1)+'" x2="'+(W-R)+'" y2="'+ty0.toFixed(1)+'" stroke="var(--muted)" stroke-dasharray="3 4" opacity=".8"/>'
+   +S2.map(x=>{const q=pl(x.v),e=x.v.length-1;return '<polyline points="'+q+'" fill="none" stroke="'+x.c+'" stroke-width="5" opacity=".16"/><polyline points="'+q+'" fill="none" stroke="'+x.c+'" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+lx.toFixed(1)+'" cy="'+Y(x.v[e]).toFixed(1)+'" r="3.4" fill="'+x.c+'" stroke="var(--surface)" stroke-width="1.5"/>'}).join('')
+   +'<polyline points="'+tp+'" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+lx.toFixed(1)+'" cy="'+Y(total).toFixed(1)+'" r="4.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.5"/>'
+   +ends.map(e=>'<text x="'+(Math.min(lx,W-R)+7).toFixed(1)+'" y="'+(e.y+3.5).toFixed(1)+'" class="ct" style="fill:'+e.c+';font-weight:700">'+kfmt(e.val)+'</text>').join('')+'</svg>';
+  const row=(n,c,v,d,b)=>'<div class="ali'+(b?' tot':'')+'"><i style="background:'+c+'"></i><span>'+esc(n)+'</span><b class="num">'+eur(Math.round(v))+'</b><em class="num '+(d>=0?'pos':'neg')+'">'+(d>=0?'+':'−')+eur(Math.round(Math.abs(d)))+'</em></div>';
+  return svg+'<div class="aleg">'+row('Gesamt','var(--ink)',total,total-tot[0],1)+S2.map(x=>row(x.a.name,x.c,x.v[x.v.length-1],x.v[x.v.length-1]-x.v[0])).join('')+'</div>'}

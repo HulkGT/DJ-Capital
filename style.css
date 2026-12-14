@@ -601,3 +601,10 @@ button.kv.kvb span small{display:block;font-size:.78rem;color:var(--muted)}
 .mbox .akm{width:58px}
 .mbox:focus{outline:none}
 .ychart .ytag{font-weight:700;font-size:10.5px}
+.aleg{display:grid;gap:6px;margin:8px 0 6px}
+.ali{display:grid;grid-template-columns:10px 1fr auto auto;gap:8px;align-items:center;font-size:.8rem}
+.ali i{width:10px;height:10px;border-radius:3px}
+.ali span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ali em{font-style:normal;font-size:.75rem;min-width:70px;text-align:right}
+.ali .pos{color:var(--good)}.ali .neg{color:var(--bad)}
+.ali.tot{font-weight:800;border-bottom:1px solid var(--line);padding-bottom:6px}
