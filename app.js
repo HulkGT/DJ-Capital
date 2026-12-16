@@ -3372,11 +3372,11 @@ async function ctrPages(file){try{const n=(file.name||'').toLowerCase(),out=[];c
   for(let i=1;i<=Math.min(pdf.numPages,6);i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2,1500/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(shot(c))}return out}catch(e){return []}}
 async function ctrParseAI(text,file){let scan=String(text||'').trim().length<200;
   let ocr=false;if(scan&&file){try{const t2=await ocrText(file);if(t2&&t2.trim().length>=200){text=t2;scan=false;ocr=true}}catch(e){}}
-  const o=ctrParse(text||'');if(scan)o._scan=true;if(ocr)o._ocr=true;if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)){if(scan)scanNote();return o}if(scan&&!file)return o;
+  const o=ctrParse(text||'');if(scan)o._scan=true;if(ocr)o._ocr=true;if(o.tenant&&/@|www\.|https?:/i.test(o.tenant))delete o.tenant;if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)){if(scan)scanNote();return o}if(scan&&!file)return o;
   try{const body=scan?{images:await ctrPages(file)}:{text:String(text).slice(0,60000)};if(scan&&!body.images.length)return o;
     const j=await Promise.race([api('/ai/contract',{method:'POST',body:JSON.stringify(body)}),new Promise((_,r)=>setTimeout(()=>r({code:'TIMEOUT'}),90000))]);const a=j&&j.data;if(!a)return o;
     const num=v=>{const n=typeof v==='number'?v:hrNum(String(v==null?'':v).replace(/[^\d.,-]/g,''));return isFinite(n)&&n>0?Math.round(n*100)/100:null},dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
-    if(a.tenant&&String(a.tenant).trim().length>2)o.tenant=String(a.tenant).trim();
+    if(a.tenant&&String(a.tenant).trim().length>2&&!/@/.test(a.tenant))o.tenant=String(a.tenant).trim();
     if(/^\d{11}$/.test(String(a.tenantOib||'')))o.oib=String(a.tenantOib);
     if(dt(a.start))o.start=dt(a.start);if(dt(a.end))o.end=dt(a.end);
     const cur=String(a.currency||'EUR').toUpperCase();if(cur==='EUR'||cur==='€'){if(num(a.rent))o.rent=num(a.rent);if(num(a.nk))o.nk=num(a.nk);if(num(a.deposit))o.deposit=num(a.deposit)}
@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.43.2';
+const APP_VER='1.43.3';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
