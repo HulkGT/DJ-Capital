@@ -1255,7 +1255,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-lang'){setL
 });
 document.addEventListener('input',e=>{if(e.target.id==='txq'){ui.q=e.target.value;ui.limit=100;saveUi();$('#txlist').innerHTML=txList()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+{let downOnBg=false;$('#modal').addEventListener('pointerdown',e=>{downOnBg=e.target.id==='modal'});$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&downOnBg)closeModal();downOnBg=false})}
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
 let S0=null;(async()=>{S=await loadState();applyLang();mig11();S.txs.forEach(t=>{if(t.type==='open')autoAssign2(t)});if(needAuth())showAuth('login');else if(S.settings.lock&&!recentUnlock())showLock();else{render();runGo()}try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}})();
 try{const y=+sessionStorage.getItem('scrollY');if(y)window.scrollTo(0,y);sessionStorage.removeItem('scrollY')}catch(e){}
@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.43.1';
+const APP_VER='1.43.2';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
