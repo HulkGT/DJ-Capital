@@ -3423,7 +3423,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.41.0';
+const APP_VER='1.42.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3577,3 +3577,10 @@ function taxSetDlg(){const T=taxSet(),X=firmaTax(+todayISO().slice(0,4));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="taxSet"],[data-act="taxSetSave"]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.act==='taxSet'){taxSetDlg();return}
   const T=taxSet(),n=v=>+String(v||'').replace(/\./g,'').replace(',','.')||0;T.joint=$('#f-tj').value==='1';T.partner=n($('#f-tp').value);T.kvMode=$('#f-tkm').value;T.kv=n($('#f-tkv').value);T.kgOff=!$('#f-tkg').checked;closeModal();save();render();toast('Steuer-Angaben gespeichert.')},true);
+
+/* 1.42.0: Design wählen – Dunkel (Standard) oder Lila */
+function applyTheme(){try{const t=(S&&S.settings&&S.settings.theme)||localStorage.getItem('djc-theme')||'dark';document.documentElement.classList.toggle('dark',t!=='lila');localStorage.setItem('djc-theme',t);const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t!=='lila'?'#0a0c11':'#1b2a55')}catch(e){}}
+try{document.documentElement.classList.toggle('dark',(localStorage.getItem('djc-theme')||'dark')!=='lila')}catch(e){}
+{const _r=render;render=function(){const r=_r.apply(this,arguments);applyTheme();return r}}
+{const _vm=vMehr;vMehr=function(){const t=(S.settings&&S.settings.theme)||'dark';return _vm.apply(this,arguments)+'<div class="thm"><span class="hint" style="margin:0;align-self:center">Design:</span><button class="small'+(t!=='lila'?' primary':'')+'" data-act="theme" data-t="dark">Dunkel</button><button class="small'+(t==='lila'?' primary':'')+'" data-act="theme" data-t="lila">Lila</button></div>'}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="theme"]');if(!b)return;e.preventDefault();e.stopPropagation();S.settings=S.settings||{};S.settings.theme=b.dataset.t;save();render()},true);

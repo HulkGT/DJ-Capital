@@ -630,3 +630,18 @@ button.kv.kvb span small{display:block;font-size:.78rem;color:var(--muted)}
 .amsum b{font-size:.92rem}
 .amd summary{cursor:pointer;color:var(--muted);font-size:.8rem;padding:6px 0}
 .amon .pos{color:var(--good)}.amon .neg{color:var(--bad)}
+/* 1.42.0: dunkles Design (Standard), lila weiter wählbar */
+html.dark{background:#0a0c11}
+html.dark:root,html.dark{--bg:#0a0c11;--surface:#141821;--raised:#1c2130;--line:#252b39;--ink:#eef0f6;--muted:#8e97ab;--grad:#0a0c11;--good:#4fd69c;--bad:#ff6b7a;--warn:#ffbe55;--accent2:#4fd69c}
+html.dark body{background:#0a0c11}
+html.dark .top{background:linear-gradient(180deg,rgba(10,12,17,.97),rgba(10,12,17,0))}
+html.dark .card,html.dark .hero,html.dark .item,html.dark details.obj,html.dark .tiles3 div,html.dark .tiles3>button,html.dark .secbox,html.dark .empty,html.dark .tx,html.dark .seg,html.dark .pchips button,html.dark .itabs button,html.dark .mlist,html.dark .sbox{background:#141821;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:#20252f}
+html.dark .kvs,html.dark .rem,html.dark .tip,html.dark .note,html.dark .card .bill,html.dark .amsum div{background:#0f1218}
+html.dark input,html.dark select,html.dark textarea{background:#0f1218}
+html.dark button,html.dark .btn{background:#1c2130;border-color:#252b39}
+html.dark button.primary,html.dark .seg button.on{background:#eef0f6;color:#0a0c11}
+html.dark nav.tabs,html.dark .side,html.dark .nav{background:#0d1016}
+html.dark .chartbtn{background:none;border:0}
+html.dark .ct{fill:#8e97ab}
+.thm{display:flex;gap:8px;justify-content:center;margin:10px 0 0}
+html.dark .hero.whero{background:none;border:0}
