@@ -1947,6 +1947,8 @@ async function billFromMail(meta){const id=uid(),f=(meta.files||[])[0];
   /* 1.39.0: alle Anhänge lesen und bewerten – AGB & Co. aussortieren, die eigentliche Rechnung nach vorne */
   let scan=null,best=-99;const sc=[];for(const ff of meta.files||[]){let s0={text:'',code:''};try{const bytes=await mailFile(ff.fid);s0=await scanBill(bytes,ff.type)}catch(e){}
     const v=billScore(ff.name||'',s0.text||'',!!s0.code);sc.push({ff,v});if(v>best){best=v;scan=s0}}
+  {const own=String((acct&&acct.email)||'').toLowerCase();if(own&&b.email===own)b.status='ignored';
+   const subj=String(meta.subject||'').toLowerCase();if(/potvrda narud|bestellbest[äa]tigung|auftragsbest[äa]tigung|vertragsbest[äa]tigung|order confirm|nedostaj|dokumentacij|newsletter|agb/.test(subj)&&!/rechnung|ra[cč]un|invoice|faktur/.test(subj))best=Math.min(best,2)}
   if(sc.length){sc.sort((x,y)=>y.v-x.v);b.files=sc.filter(x=>x.v>-5||x===sc[0]).map(x=>x.ff);b.other=sc.filter(x=>x.v<=-5&&x!==sc[0]).map(x=>x.ff.name||'');b.unsure=best<3}
   const g=textGuess((scan&&scan.text||'')+' '+(meta.text||''));
   const p=scan&&scan.code?(parseHub3(scan.code)||parseEpc(scan.code)):null;
@@ -2125,7 +2127,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   else if(a==='billMore')billMoreDlg(id);
   else if(a==='billSave'&&B){const v=hrNum($('#f-bamt').value);B.amount=isFinite(v)?v:null;B.due=$('#f-bdue').value||'';B.payee=$('#f-bpay').value.trim()||B.payee;if($('#f-bprop')){const np=$('#f-bprop').value;if(np!==(B.propertyId||'')){B.propertyId=np;B.meterId='';B.place='';B.kind=''}}closeModal();billMatch();save();render()}
   else if(a==='billPaid'&&B){B.status='paid';B.paidDate=todayISO();closeModal();save();render()}
-  else if(a==='billIgnore'&&B){B.status='ignored';if(B.email){S.billIgnore=S.billIgnore||[];if(!S.billIgnore.includes(B.email))S.billIgnore.push(B.email)}closeModal();save();render();toast('Von diesem Absender kommen keine Rechnungen mehr.')}
+  else if(a==='billIgnore'&&B){B.status='ignored';closeModal();save();render();if(B.email)setTimeout(()=>modal('<h3>Entfernt</h3><p class="hint">„'+esc(B.payee||B.email)+'“ steht nicht mehr bei den Rechnungen.</p><p>Sollen E-Mails von <b>'+esc(B.email)+'</b> künftig nie mehr als Rechnung erkannt werden?</p><div class="mact"><button data-act="close">Nein, nur diese</button><button class="primary" data-act="billBlock" data-id="'+B.id+'">Ja, Absender ignorieren</button></div>'),50)}
+  else if(a==='billBlock'&&B){if(B.email){S.billIgnore=S.billIgnore||[];if(!S.billIgnore.includes(B.email))S.billIgnore.push(B.email)}closeModal();save();toast('Von diesem Absender kommen keine Rechnungen mehr.')}
   else if(a==='mailSetup')mailSetup();
   else if(a==='mailPull')mailPull().then(n=>{if(!n)toast('Keine neuen Rechnungen.')});
   else if(a==='pushOn')pushOn();
@@ -3424,7 +3427,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.42.1';
+const APP_VER='1.42.2';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
