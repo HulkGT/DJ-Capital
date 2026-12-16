@@ -2913,19 +2913,26 @@ function firmaTax(y){const T=todayISO(),cy=+T.slice(0,4);
   else if(y>cy)f=0;
   const G=f?gew0/f:0;
   const ge=Math.floor(Math.max(0,G-24500)/100)*100,mess=ge*.035,gew=Math.round(mess*GEW_HEBE);
-  const est0=estTarif(G),cred=Math.min(Math.round(mess*4),est0,gew),est=est0-cred;
-  const soli=est>20350?Math.round(Math.min(est*.055,(est-20350)*.119)):0;
+  /* 1.41.0: Steuer-Angaben – Veranlagung, Krankenversicherung, Krankengeld (Progressionsvorbehalt) */
+  const TS=taxSet(),J=TS.joint,ff=f||1;
+  const kvAuto=-S.txs.filter(t=>t.amount<0&&t.type!=='ignore'&&t.date.startsWith(String(y))&&isKV(t)).reduce((s,t)=>s+t.amount,0)/ff;
+  const kv=TS.kvMode==='hand'?(+TS.kv||0):kvAuto,kvDed=Math.round(kv*.96),pausch=J?72:36;
+  const kg=TS.kgOff?0:S.txs.filter(t=>t.amount>0&&t.date.startsWith(String(y))&&isKG(t)).reduce((s,t)=>s+t.amount,0);
+  const zvE=Math.max(0,G-kvDed-pausch)+(J?(+TS.partner||0):0);
+  const tarif=x=>J?2*estTarif(x/2):estTarif(x),rateBase=zvE+kg,rate=rateBase>0?tarif(rateBase)/rateBase:0;
+  const est0=Math.round(kg?zvE*rate:tarif(zvE)),cred=Math.min(Math.round(mess*4),est0,gew),est=est0-cred;
+  const sf=J?40700:20350,soli=est>sf?Math.round(Math.min(est*.055,(est-sf)*.119)):0;
   const tax=est+gew+soli;
   const paidL=S.txs.filter(t=>t.amount<0&&t.type!=='ignore'&&(taxKind(t)==='est'||taxKind(t)==='gew')&&taxYearOf(t)===y);
   const paid=-paidL.reduce((s,t)=>s+t.amount,0);
   const fa=out.filter(t=>taxKind(t)==='fa');
-  return {y,f,mon,inc,res,addBack,addSum,gew0,G,ge,mess,gew,est0,cred,est,soli,tax,paid,paidL,rest:tax-paid,net:G-tax,fa,proj:y===cy&&f<1}}
+  return {J,kv,kvAuto,kvDed,pausch,kg,zvE,rate,TS,y,f,mon,inc,res,addBack,addSum,gew0,G,ge,mess,gew,est0,cred,est,soli,tax,paid,paidL,rest:tax-paid,net:G-tax,fa,proj:y===cy&&f<1}}
 function firmaTaxTiles(y){const X=firmaTax(y);if(!X.f)return '';
   const r=X.rest;
   return '<section class="fsum ftax"><button data-act="fTax"><span>Steuer '+y+' geschätzt ›</span><b class="num neg">'+eur(Math.round(X.tax))+'</b></button>'
     +'<button data-act="fTax"><span>'+(r>=0?'Noch zurücklegen ›':'Erstattung erwartet ›')+'</span><b class="num '+(r>=0?'warn':'pos')+'">'+eur(Math.round(Math.abs(r)))+'</b></button>'
     +'<button data-act="fTax"><span>Gewinn '+y+' nach Steuern ›</span><b class="num">'+eur(Math.round(X.net))+'</b></button></section>'
-    +'<p class="hint ftaxh">Diese drei Kacheln gelten fürs ganze Jahr '+y+(X.proj?', hochgerechnet aus '+String(X.mon).replace('.',',')+' Monaten':'')+'. Nur für dich gerechnet (Einzelveranlagung), Tarif 2026. Keine Steuerberatung.</p>'+taxZones(X.G)}
+    +'<p class="hint ftaxh">Diese drei Kacheln gelten fürs ganze Jahr '+y+(X.proj?', hochgerechnet aus '+String(X.mon).replace('.',',')+' Monaten':'')+'. '+(X.J?'Zusammenveranlagung mit Ehepartner':'Einzelveranlagung')+', Krankenversicherung '+(X.kvDed?eur(Math.round(X.kvDed))+' abgezogen':'nicht gefunden')+(X.kg?', Krankengeld '+eur(Math.round(X.kg))+' erhöht den Steuersatz':'')+', Tarif 2026. Keine Steuerberatung. <button class="small link" data-act="taxSet">Steuer-Angaben ändern ›</button></p>'+taxZones(X.zvE,X.J)}
 function fTaxDlg(){const y=+fq().slice(0,4),X=firmaTax(y),R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
   let h='<div class="mhead"><div><h3>Steuer '+y+'</h3><small>So rechnet die App</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><div class="elist kvs">'
     +R('Ergebnis vom Firmenkonto',eur(Math.round(X.res)),'Umsatz minus Ausgaben bis heute')
@@ -3416,7 +3423,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.40.1';
+const APP_VER='1.41.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3511,17 +3518,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="wifi
 
 /* 1.39.0: Steuerzonen 2026 (§ 32a EStG) – wo du stehst und wann die nächste Stufe beginnt */
 function margRate(x){if(x<=12348)return 0;if(x<=17799){const y=(x-12348)/1e4;return (2*914.51*y+1400)/1e4}if(x<=69878){const z=(x-17799)/1e4;return (2*173.10*z+2397)/1e4}return x<=277825?.42:.45}
-function taxZones(G){const Z=[{to:12348,w:16,l:'0 %',n:'steuerfrei'},{to:17799,w:14,l:'14–24 %',n:'Zone 2'},{to:69878,w:40,l:'24–42 %',n:'Zone 3'},{to:277825,w:20,l:'42 %',n:'Spitzensteuersatz'},{to:Infinity,w:10,l:'45 %',n:'Reichensteuer'}];
+function taxZones(G,J){const k=J?2:1,Z=[{to:12348*k,w:16,l:'0 %',n:'steuerfrei'},{to:17799*k,w:14,l:'14–24 %',n:'Zone 2'},{to:69878*k,w:40,l:'24–42 %',n:'Zone 3'},{to:277825*k,w:20,l:'42 %',n:'Spitzensteuersatz'},{to:Infinity,w:10,l:'45 %',n:'Reichensteuer'}];
   const x=Math.max(0,G||0);let pos=0,from=0,zi=0;for(let i=0;i<Z.length;i++){const z=Z[i];if(x<=z.to){zi=i;const span=(z.to===Infinity?z.to:z.to)-from;pos+=z.to===Infinity?z.w*.3:z.w*((x-from)/span);break}pos+=z.w;from=z.to}
-  const mr=Math.round(margRate(x)*100),nx=Z[zi].to,next=Z[zi+1];
+  const mr=Math.round(margRate(x/k)*100),nx=Z[zi].to,next=Z[zi+1];
   const cols=['var(--good)','#9bd36b','var(--warn)','var(--bad)','#c0306a'];
   return '<section class="tzone"><div class="h2row"><h3>Deine Steuerstufe '+todayISO().slice(0,4)+'</h3></div>'
    +'<div class="tzbar">'+Z.map((z,i)=>'<span style="flex:'+z.w+';background:'+cols[i]+(i===zi?'':';opacity:.38')+'"></span>').join('')+'<i class="tzmk" style="left:'+pos.toFixed(1)+'%"></i></div>'
    +'<div class="tzlab">'+Z.map((z,i)=>'<span style="flex:'+z.w+'"'+(i===zi?' class="on"':'')+'>'+z.l+'</span>').join('')+'</div>'
-   +'<p class="hint">Gewinn hochgerechnet: <b class="num">'+eur(Math.round(x))+'</b>. Du liegst in <b>'+Z[zi].n+'</b>'+(mr?': jeder weitere Euro Gewinn kostet etwa <b>'+mr+' %</b> Einkommensteuer':'')+'.'
+   +'<p class="hint">Zu versteuerndes Einkommen'+(J?' (ihr beide zusammen)':'')+', hochgerechnet: <b class="num">'+eur(Math.round(x))+'</b>. Du liegst in <b>'+Z[zi].n+'</b>'+(mr?': jeder weitere Euro Gewinn kostet etwa <b>'+mr+' %</b> Einkommensteuer':'')+'.'
    +(next&&nx!==Infinity?' Noch <b class="num">'+eur(Math.round(nx-x+1))+'</b> bis '+(zi===0?'die Steuer beginnt (14 %)':zi===2?'zum Spitzensteuersatz (42 %)':'zur nächsten Stufe ('+next.l+')')+'.':'')
-   +(x>24500?' Gewerbesteuer fällt an, weil der Gewinn über 24.500 € liegt.':' Gewerbesteuer erst ab 24.500 € Gewinn (noch <span class="num">'+eur(Math.round(24500-x))+'</span>).')
-   +' Gemeinsam mit Ehepartner gelten die doppelten Grenzen. Die App zieht Krankenversicherung & Co. noch nicht ab – dein echtes zu versteuerndes Einkommen ist meist niedriger.</p></section>'}
+   +(J?' Bei Zusammenveranlagung gelten die doppelten Grenzen.':'')+' Gewerbesteuer richtet sich nach dem Gewinn, ab 24.500 €.</p></section>'}
 
 /* 1.40.0: Bereiche mit eigenem Konto, eigenem Jahres-Chart und Monatsübersicht (Immobilien, Firma, Privat) */
 const AREA_COL=['#3ddc97','#6cb8ff','#ffb02e','#b9a6ff','#ff8a66','#2dd4bf'];
@@ -3554,3 +3560,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="amPre
 I18N.push(['Alle Konten ›','All accounts ›','Svi računi ›'],['Private Konten','Private accounts','Privatni računi'],['Mieteinnahmen-Konto','Rental income account','Račun za najamnine'],['Ergebnis','Result','Rezultat'],['Deine Steuerstufe','Your tax bracket','Tvoj porezni razred']);
 
 {let wide0=window.innerWidth>=900;window.addEventListener('resize',()=>{const w=window.innerWidth>=900;if(w!==wide0){wide0=w;try{if(S&&!locked)render()}catch(e){}}})}
+
+/* Steuer-Angaben */
+function taxSet(){S.settings=S.settings||{};return S.settings.tax||(S.settings.tax={joint:false,partner:0,kvMode:'auto',kv:0,kgOff:false})}
+const isKV=t=>/\baok\b|krankenkass|krankenvers|pflegevers|\btk\b|techniker kranken|barmer|\bdak\b|ikk|bkk|knappschaft/i.test((t.name||'')+' '+(t.purpose||''))&&!/leistung|erstatt/i.test(t.purpose||'');
+const isKG=t=>/\baok\b|krankenkass|techniker kranken|barmer|\bdak\b|ikk|bkk/i.test((t.name||'')+' '+(t.purpose||''))&&/leistung|krankengeld/i.test((t.purpose||'')+' '+(t.name||''));
+function taxSetDlg(){const T=taxSet(),X=firmaTax(+todayISO().slice(0,4));
+  modal('<h3>Steuer-Angaben</h3><p class="hint">Damit die geschätzte Steuer näher an deinem Bescheid liegt. Alles bleibt verschlüsselt in deiner App.</p>'
+   +'<label>Veranlagung<select id="f-tj"><option value="0"'+sel(!T.joint)+'>Einzeln (nur ich)</option><option value="1"'+sel(T.joint)+'>Zusammen mit Ehepartner</option></select></label>'
+   +'<label>Zu versteuerndes Einkommen des Ehepartners im Jahr (falls zusammen)<input id="f-tp" inputmode="decimal" value="'+(T.partner||'')+'" placeholder="0"></label>'
+   +'<label>Krankenversicherung<select id="f-tkm"><option value="auto"'+sel(T.kvMode!=='hand')+'>Automatisch aus den Konten ('+eur(Math.round(X.kvAuto))+' im Jahr)</option><option value="hand"'+sel(T.kvMode==='hand')+'>Selbst eintragen</option></select></label>'
+   +'<label>Beiträge Kranken- und Pflegeversicherung im Jahr (bei „Selbst eintragen“)<input id="f-tkv" inputmode="decimal" value="'+(T.kv||'')+'" placeholder="z. B. 6000"></label>'
+   +'<label class="chk"><input type="checkbox" id="f-tkg"'+(T.kgOff?'':' checked')+'> Krankengeld der Krankenkasse beim Steuersatz berücksichtigen (§ 32b EStG)</label>'
+   +'<p class="hint">Gefundenes Krankengeld '+new Date().getFullYear()+': '+eur(Math.round(X.kg))+'. Es ist steuerfrei, erhöht aber den Steuersatz auf dein übriges Einkommen.</p>'
+   +'<div class="mact"><button data-act="close">Abbrechen</button><button class="primary" data-act="taxSetSave">Speichern</button></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="taxSet"],[data-act="taxSetSave"]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.act==='taxSet'){taxSetDlg();return}
+  const T=taxSet(),n=v=>+String(v||'').replace(/\./g,'').replace(',','.')||0;T.joint=$('#f-tj').value==='1';T.partner=n($('#f-tp').value);T.kvMode=$('#f-tkm').value;T.kv=n($('#f-tkv').value);T.kgOff=!$('#f-tkg').checked;closeModal();save();render();toast('Steuer-Angaben gespeichert.')},true);
