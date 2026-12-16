@@ -219,6 +219,7 @@ const ICON={
  geld:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
  immo:'<svg viewBox="0 0 24 24"><path d="M4 21V5l8-3v19M12 21h8V9l-8-3"/><path d="M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/></svg>',
  konten:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>',
+ priv:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/></svg>',
  firma:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
  more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
  up:'<svg viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>',
@@ -537,13 +538,13 @@ function autoAssign2(tx){
   tx.type='open';return false;
 }
 /* ---------- Rahmen ---------- */
-const TABS=[['start','Übersicht','home'],['geld','Ausgaben','geld'],['immo','Immobilien','immo'],['firma','Firma','firma'],['konten','Konten','konten'],['mehr','Mehr','more']];
+const TABS=[['start','Übersicht','home'],['geld','Ausgaben','geld'],['immo','Immobilien','immo'],['firma','Firma','firma'],['privat','Privat','priv'],['konten','Konten','konten'],['mehr','Mehr','more']];
 const immoOn=()=>!(S&&S.settings&&S.settings.immo===false);
 function curTab(){const t=(location.hash||'#start').slice(1).split('/')[0];return TABS.some(x=>x[0]===t)&&(t!=='immo'||immoOn())&&(t!=='firma'||firmaOn())?t:'start'}
 function render(){if(locked||authOpen)return;document.body.classList.toggle('hide',!!ui.hide);
   const cur=curTab(),openN=S.txs.filter(t=>t.type==='open').length;
-  const nav=TABS.filter(t=>t[0]!=='geld'&&(t[0]!=='immo'||immoOn())&&(t[0]!=='firma'||firmaOn())).map(t=>'<a href="#'+t[0]+'"'+(t[0]===cur?' class="on" aria-current="page"':'')+'>'+ICON[t[2]]+'<span>'+t[1]+'</span>'+(t[0]==='geld'&&openN?'<b class="badge">'+openN+'</b>':'')+'</a>').join('');
-  const V={start:vStart,geld:vGeld,immo:vImmo,firma:vFirma,konten:vKonten,mehr:vMehr};
+  const nav=TABS.filter(t=>t[0]!=='geld'&&t[0]!=='konten'&&(t[0]!=='immo'||immoOn())&&(t[0]!=='firma'||firmaOn())).map(t=>'<a href="#'+t[0]+'"'+(t[0]===cur?' class="on" aria-current="page"':'')+'>'+ICON[t[2]]+'<span>'+t[1]+'</span>'+(t[0]==='geld'&&openN?'<b class="badge">'+openN+'</b>':'')+'</a>').join('');
+  const V={start:vStart,geld:vGeld,immo:vImmo,firma:vFirma,privat:vPrivat,konten:vKonten,mehr:vMehr};
   $('#root').innerHTML='<header class="top"><div class="logo" aria-hidden="true"><span>DJ</span></div><div class="brand">My Capital<small>by DJ Capital</small></div><span class="savest" id="savest" aria-live="polite"></span><button class="ic eye'+(ui.hide?' on':'')+'" data-act="hide" aria-pressed="'+(ui.hide?'true':'false')+'" aria-label="'+(ui.hide?'Beträge zeigen':'Beträge verstecken')+'" title="'+(ui.hide?'Beträge zeigen':'Beträge verstecken')+'">'+(ui.hide?'<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.7 3.3M6.2 7.6A17 17 0 0 0 3 12s4 6 9 6a9 9 0 0 0 3.9-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/></svg>')+'</button></header><main class="stack v-'+cur+(cur==='immo'?' iv-'+(ui.immo||'miete'):'')+(cur==='mehr'&&mehrSub()?' ms-'+mehrSub():'')+'">'+V[cur]()+'</main><nav class="bar" aria-label="Bereiche">'+nav+'</nav><input type="file" id="f-file" accept=".csv,.txt,.pdf,text/csv,application/pdf" multiple hidden><input type="file" id="f-receipt" accept="image/*" capture="environment" hidden>';wideLayout(cur);
 }
 const monthBar=()=>'<div class="mbar"><button class="ic" data-act="prevMonth" aria-label="Vorheriger Monat">‹</button><strong>'+esc(monthLabel(ui.month))+'</strong><button class="ic" data-act="nextMonth" aria-label="Nächster Monat">›</button></div>';
@@ -2628,7 +2629,7 @@ function areaChips(){const A=accsVis(),sum=k=>A.filter(a=>accArea(a)===k).reduce
   if(immoOn()){const R=S.units.map(u=>rentStatus(u,m,S.txs,T)).filter(x=>x&&x.st!=='none');if(R.length)rs='Miete '+MON3[+m.slice(5)-1]+': '+R.filter(x=>x.st==='paid'||x.st==='over').length+' von '+R.length+' da'}
   const nm=k=>A.filter(a=>accArea(a)===k).map(a=>a.name).slice(0,2).join(', ');
   const L=['immo','firma','privat','krypto'].filter(has);if(!L.length)return '';
-  return '<div class="areas">'+L.map(k=>'<a class="area" href="'+(k==='firma'&&firmaOn()?'#firma':k==='immo'&&immoOn()?'#immo':'#konten')+'"><span><i style="background:var(--c-'+AREA_C[k]+')"></i>'+AREAS[k]+'</span><b>'+eur(Math.round(sum(k)))+'</b><small>'+esc(k==='immo'&&rs?rs:nm(k))+'</small></a>').join('')+'</div>'}
+  return '<div class="areas">'+L.map(k=>'<a class="area" href="'+(k==='firma'&&firmaOn()?'#firma':k==='immo'&&immoOn()?'#immo':k==='privat'?'#privat':'#konten')+'"><span><i style="background:var(--c-'+AREA_C[k]+')"></i>'+AREAS[k]+'</span><b>'+eur(Math.round(sum(k)))+'</b><small>'+esc(k==='immo'&&rs?rs:nm(k))+'</small></a>').join('')+'</div>'}
 
 /* App installieren */
 var INSTALL_EV=null;
@@ -3415,7 +3416,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.39.0';
+const APP_VER='1.40.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3428,8 +3429,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appRe
 I18N.push(['Neu laden','Reload','Ponovno učitaj'],['Hochgeladene einsortieren','Sort uploaded contracts','Razvrstaj učitane ugovore']);
 
 /* 1.37.0: Verlauf nur fürs laufende Jahr – grün über, rot unter dem Stand vom Jahresbeginn */
-function yearChart(ser,total){ser=worthSeries(1);const T=todayISO(),Yr=T.slice(0,4),y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
-  let base=yearStartTotal();
+function yearChart(ser,total,opt){ser=opt&&opt.ser||worthSeries(1);const T=todayISO(),Yr=T.slice(0,4),y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
+  let base=opt&&opt.base!=null?opt.base:yearStartTotal();
   const inY=ser.filter(s=>s.date>=Yr+'-01-01'&&s.date<T);if(base==null){if(!inY.length)return '';base=inY[0].value}
   const pts0=[{date:Yr+'-01-01',value:base}].concat(inY,[{date:T,value:total}]);
   const W=320,H=132,L=6,R=6,top=30,bot=20,vals=pts0.map(p=>p.value);let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||Math.abs(base)*.02||1)*.18;mn-=pad;mx+=pad;
@@ -3521,3 +3522,33 @@ function taxZones(G){const Z=[{to:12348,w:16,l:'0 %',n:'steuerfrei'},{to:17799,w
    +(next&&nx!==Infinity?' Noch <b class="num">'+eur(Math.round(nx-x+1))+'</b> bis '+(zi===0?'die Steuer beginnt (14 %)':zi===2?'zum Spitzensteuersatz (42 %)':'zur nächsten Stufe ('+next.l+')')+'.':'')
    +(x>24500?' Gewerbesteuer fällt an, weil der Gewinn über 24.500 € liegt.':' Gewerbesteuer erst ab 24.500 € Gewinn (noch <span class="num">'+eur(Math.round(24500-x))+'</span>).')
    +' Gemeinsam mit Ehepartner gelten die doppelten Grenzen. Die App zieht Krankenversicherung & Co. noch nicht ab – dein echtes zu versteuerndes Einkommen ist meist niedriger.</p></section>'}
+
+/* 1.40.0: Bereiche mit eigenem Konto, eigenem Jahres-Chart und Monatsübersicht (Immobilien, Firma, Privat) */
+const AREA_COL=['#3ddc97','#6cb8ff','#ffb02e','#b9a6ff','#ff8a66','#2dd4bf'];
+function areaAccs(k){return accsVis().filter(a=>accArea(a)===k)}
+function areaChart(k){const A=areaAccs(k);if(!A.length)return '';const Yr=todayISO().slice(0,4),ye=(+Yr-1)+'-12-31';
+  const dates=[...new Set(A.flatMap(a=>(a.history||[]).map(h=>h.date)))].sort();
+  const ser=dates.map(d=>({date:d,value:A.reduce((s,a)=>s+accValueAtB(a,d),0)}));
+  const total=A.reduce((s,a)=>s+((accValue(a)||{}).value||0),0),base=A.some(a=>(a.history||[]).length)?A.reduce((s,a)=>s+accValueAtB(a,ye),0):null;
+  return yearChart(ser,total,{ser,base})||''}
+function areaMonth(k){ui.am=ui.am||{};const off=ui.am[k]==null?-1:ui.am[k];const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+off);const m=d.toISOString().slice(0,7);
+  const ids=new Set(areaAccs(k).map(a=>a.id)),L=S.txs.filter(t=>ids.has(t.accountId)&&t.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date));
+  const I=L.filter(t=>t.amount>0),O=L.filter(t=>t.amount<0),si=I.reduce((s,t)=>s+t.amount,0),so=O.reduce((s,t)=>s+t.amount,0);
+  const sub=t=>{const u=t.unitId&&unitOf(t.unitId);return [u?unitLabel(u):'',t.category||'',dfmt(t.date)].filter(Boolean).join(' · ')};
+  const row=t=>'<button class="erow ebtn amtx" data-act="tx" data-id="'+t.id+'"><span><b>'+esc(t.name||'Buchung')+'</b><small>'+esc(sub(t))+'</small></span><span class="num '+(t.amount<0?'neg':'pos')+'">'+(t.amount<0?'−':'+')+eur(Math.abs(t.amount))+'</span></button>';
+  return '<section class="card amon"><div class="h2row"><h3>'+esc(monthLabel(m))+'</h3><div class="mbar sm"><button class="ic" data-act="amPrev" data-k="'+k+'" aria-label="Vorheriger Monat">‹</button><button class="ic" data-act="amNext" data-k="'+k+'" aria-label="Nächster Monat"'+(off>=0?' disabled':'')+'>›</button></div></div>'
+   +'<div class="amsum"><div><small>Einnahmen</small><b class="num pos">+'+eur(Math.round(si))+'</b></div><div><small>Ausgaben</small><b class="num neg">−'+eur(Math.round(Math.abs(so)))+'</b></div><div><small>Ergebnis</small><b class="num">'+eur(Math.round(si+so))+'</b></div></div>'
+   +(L.length?'<details class="amd" open><summary>Einnahmen ('+I.length+')</summary><div class="elist kvs">'+(I.map(row).join('')||'<p class="hint">Keine.</p>')+'</div></details><details class="amd"><summary>Ausgaben ('+O.length+')</summary><div class="elist kvs">'+(O.map(row).join('')||'<p class="hint">Keine.</p>')+'</div></details>':'<p class="hint">In diesem Monat keine Buchungen.</p>')+'</section>'}
+function areaHead(k,label){const A=areaAccs(k);if(!A.length)return '';
+  return '<section class="card ahead"><small class="alab">'+label+'</small>'+A.map((a,i)=>{const v=accValue(a)||{};return '<a class="aacc" href="#konten"><i style="background:'+AREA_COL[(k==='immo'?0:k==='firma'?1:2)+i*2%6]+'"></i><span><b>'+esc(a.name)+'</b><small>'+(v.date?'Stand '+dfmt(v.date):'noch kein Stand')+'</small></span><b class="num">'+eur(Math.round(v.value||0))+'</b></a>'}).join('')
+   +'<div class="wchart">'+areaChart(k)+'</div></section>'}
+function vPrivat(){const A=areaAccs('privat');
+  return '<div class="h2row"><h2>Privat</h2><a class="small lnk" href="#konten">Alle Konten ›</a></div>'
+   +(A.length?areaHead('privat','Private Konten')+areaMonth('privat'):'<div class="empty">Noch kein privates Konto. Unter <a class="lnk" href="#konten">Konten</a> ein Konto öffnen, „Bearbeiten“ tippen und den Bereich auf „Privat“ stellen.</div>')}
+{const _vim=vImmo;vImmo=function(){const h=_vim.apply(this,arguments);if((ui.immo||'miete')!=='miete'||!areaAccs('immo').length)return h;
+  const P=areaHead('immo','Mieteinnahmen-Konto')+areaMonth('immo'),i=h.indexOf('<div class="mbar">');return i>0?h.slice(0,i)+P+h.slice(i):h+P}}
+{const _vfi=vFirma;vFirma=function(){const h=_vfi.apply(this,arguments);if(!areaAccs('firma').length)return h;const c='<section class="card ahead"><small class="alab">Firmenkonto · '+todayISO().slice(0,4)+'</small><div class="wchart">'+areaChart('firma')+'</div></section>';
+  const i=h.indexOf('</div>');return i>0&&h.slice(0,i).includes('<h2')?h.slice(0,i+6)+c+h.slice(i+6):c+h}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="amPrev"],[data-act="amNext"]');if(!b)return;e.preventDefault();e.stopPropagation();ui.am=ui.am||{};const k=b.dataset.k,o=ui.am[k]==null?-1:ui.am[k];ui.am[k]=b.dataset.act==='amPrev'?o-1:Math.min(0,o+1);saveUi();render()},true);
+
+I18N.push(['Alle Konten ›','All accounts ›','Svi računi ›'],['Private Konten','Private accounts','Privatni računi'],['Mieteinnahmen-Konto','Rental income account','Račun za najamnine'],['Ergebnis','Result','Rezultat'],['Deine Steuerstufe','Your tax bracket','Tvoj porezni razred']);
