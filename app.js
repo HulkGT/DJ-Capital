@@ -3416,7 +3416,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.40.0';
+const APP_VER='1.40.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3433,7 +3433,7 @@ function yearChart(ser,total,opt){ser=opt&&opt.ser||worthSeries(1);const T=today
   let base=opt&&opt.base!=null?opt.base:yearStartTotal();
   const inY=ser.filter(s=>s.date>=Yr+'-01-01'&&s.date<T);if(base==null){if(!inY.length)return '';base=inY[0].value}
   const pts0=[{date:Yr+'-01-01',value:base}].concat(inY,[{date:T,value:total}]);
-  const W=320,H=132,L=6,R=6,top=30,bot=20,vals=pts0.map(p=>p.value);let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||Math.abs(base)*.02||1)*.18;mn-=pad;mx+=pad;
+  const WIDE=window.innerWidth>=900,W=WIDE?760:320,H=WIDE?210:132,L=6,R=6,top=30,bot=20,vals=pts0.map(p=>p.value);let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||Math.abs(base)*.02||1)*.18;mn-=pad;mx+=pad;
   const X=d=>L+(Date.parse(d)-y0)/(y1-y0)*(W-L-R),Yv=v=>top+(1-(v-mn)/(mx-mn))*(H-top-bot),by=Yv(base);
   const P=pts0.map(p=>[X(p.date),Yv(p.value)]),line=P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '),last=P[P.length-1];
   const area=P[0][0].toFixed(1)+','+by.toFixed(1)+' '+line+' '+last[0].toFixed(1)+','+by.toFixed(1);
@@ -3465,7 +3465,7 @@ function accLinesChart(total){const T=todayISO(),Yr=T.slice(0,4),A=accsVis();if(
   const pr=propTotal();const S2=A.map((a,i)=>({a,c:ACC_COL[i%ACC_COL.length],v:D.map((d,j)=>j===D.length-1?((accValue(a)||{}).value||0):accValueAtB(a,d))})).sort((x,y)=>y.v[y.v.length-1]-x.v[x.v.length-1]);
   S2.forEach((x,i)=>x.c=ACC_COL[i%ACC_COL.length]);
   const tot=D.map((_,j)=>S2.reduce((s,x)=>s+x.v[j],0)+pr);tot[tot.length-1]=total;{const ys=yearStartTotal();if(ys!=null)tot[0]=ys}
-  const W=320,H=170,L=6,R=44,top=12,bot=22,y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
+  const WIDE=window.innerWidth>=900,W=WIDE?760:320,H=WIDE?240:170,L=6,R=44,top=12,bot=22,y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
   const all=tot.concat(...S2.map(x=>x.v)),mn=Math.min(0,...all),mx=Math.max(...all)*1.08||1;
   const X=d=>L+(Date.parse(d)-y0)/(y1-y0)*(W-L-R),Y=v=>top+(1-(v-mn)/(mx-mn))*(H-top-bot);
   const pl=v=>v.map((x,j)=>X(j?D[j]:Yr+'-01-01').toFixed(1)+','+Y(x).toFixed(1)).join(' ');
@@ -3552,3 +3552,5 @@ function vPrivat(){const A=areaAccs('privat');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="amPrev"],[data-act="amNext"]');if(!b)return;e.preventDefault();e.stopPropagation();ui.am=ui.am||{};const k=b.dataset.k,o=ui.am[k]==null?-1:ui.am[k];ui.am[k]=b.dataset.act==='amPrev'?o-1:Math.min(0,o+1);saveUi();render()},true);
 
 I18N.push(['Alle Konten ›','All accounts ›','Svi računi ›'],['Private Konten','Private accounts','Privatni računi'],['Mieteinnahmen-Konto','Rental income account','Račun za najamnine'],['Ergebnis','Result','Rezultat'],['Deine Steuerstufe','Your tax bracket','Tvoj porezni razred']);
+
+{let wide0=window.innerWidth>=900;window.addEventListener('resize',()=>{const w=window.innerWidth>=900;if(w!==wide0){wide0=w;try{if(S&&!locked)render()}catch(e){}}})}
