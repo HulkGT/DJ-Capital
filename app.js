@@ -647,11 +647,12 @@ function assignSelect(t){
   return '<select data-tx="'+t.id+'" data-f="assign" aria-label="Zuordnung"><option value="open"'+sel(v==='open')+'>Nicht zugeordnet</option>'+(t.amount>0?rent+og('Einnahme',ic,'inc:')+og('Ausgabe (Rückbuchung)',cats,'exp:'):og('Ausgabe',cats,'exp:')+(creditOn()&&(S.credits||[]).length?'<optgroup label="Kreditrate">'+S.credits.map(c=>'<option value="cr:'+c.id+'"'+sel(v==='cr:'+c.id)+'>'+esc(c.name)+'</option>').join('')+'</optgroup>':'')+og('Einnahme',ic,'inc:')+rent)+'<option value="loan"'+sel(v==='loan')+'>Geld verliehen / zurückbekommen</option><option value="ignore"'+sel(v==='ignore')+'>Umbuchung / ignorieren</option></select>';
 }
 function txCard(t){
-  const extra=t.type==='expense'&&(immoOn()||t.propertyId)?'<select data-tx="'+t.id+'" data-f="propertyId" aria-label="Wofür"><option value="">Privat</option>'+S.props.map(p=>'<option value="'+p.id+'"'+sel(p.id===t.propertyId)+'>Immobilie: '+esc(p.name)+'</option>').join('')+'</select>':'';
+  const extra=(t.type==='expense'||(t.type==='open'&&t.amount<0))&&(immoOn()||t.propertyId)?'<select data-tx="'+t.id+'" data-f="propertyId" aria-label="Wofür"><option value="">'+({firma:'Firma (kein Objekt)',immo:'Kein bestimmtes Objekt'}[accArea(accOf(t.accountId))]||'Privat (kein Objekt)')+'</option>'+S.props.map(p=>'<option value="'+p.id+'"'+sel(p.id===t.propertyId)+'>Immobilie: '+esc(p.name)+'</option>').join('')+'</select>':'';
   const acc=accOf(t.accountId);
   return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+(t.type==='rent'&&+t.dep?' · <b>davon Kaution '+eur(t.dep)+'</b>':'')+'</small></div><div class="txa">'+assignSelect(t)+extra+(t.src==='manual'&&!t.ebid?'<select data-tx="'+t.id+'" data-f="accountId" aria-label="Konto"><option value="">Bar / ohne Konto</option>'+(S.accounts||[]).map(a=>'<option value="'+a.id+'"'+sel(a.id===t.accountId)+'>Konto: '+esc(a.name)+'</option>').join('')+'</select>':'')+'</div></div>';
 }
-function filtered(){const q=nrm(ui.q);return S.txs.filter(t=>(ui.filter==='all'||t.type===ui.filter||(ui.filter==='income'&&t.type==='rent'))&&(!q||nrm(t.name+' '+t.purpose+' '+t.amount+' '+(t.category||'')).includes(q))).sort((a,b)=>b.date.localeCompare(a.date))}
+let KEEP_TX='';
+function filtered(){const q=nrm(ui.q);return S.txs.filter(t=>(ui.filter==='all'||t.type===ui.filter||(ui.filter==='open'&&t.id===KEEP_TX)||(ui.filter==='income'&&t.type==='rent'))&&(!q||nrm(t.name+' '+t.purpose+' '+t.amount+' '+(t.category||'')).includes(q))).sort((a,b)=>b.date.localeCompare(a.date))}
 function txList(){const all=filtered(),l=all.slice(0,ui.limit);if(!all.length)return '<div class="empty">'+(ui.filter==='open'?'Alles zugeordnet.':'Keine Umsätze gefunden.')+'</div>';return l.map(txCard).join('')+(all.length>l.length?'<button class="more" data-act="showMore">Mehr anzeigen ('+(all.length-l.length)+')</button>':'')}
 function vTx(){
   const f=[['open','Offen'],['expense','Ausgaben'],['income','Einnahmen'],['all','Alle']];
@@ -1246,7 +1247,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-lang'){setL
       if(v.startsWith('cr:')){const c=creditOf(v.slice(3));tx.type='expense';tx.category='Kredit & Zinsen';tx.creditId=c?c.id:'';tx.propertyId=(c&&c.propertyId)||''}else
       if(v.startsWith('rent:')){tx.type='rent';tx.unitId=v.slice(5);tx.forMonth=monthOf(tx.date);dedupeExcel(tx)}else if(v.startsWith('exp:')){tx.type='expense';tx.category=v.slice(4)}else if(v.startsWith('inc:')){tx.type='income';tx.category=v.slice(4)}else{tx.type=v;if(v==='loan'&&!tx.person)tx.person=(tx.name||'').replace(/^PayPal: /,'')}
       const more=learnFrom(tx);if(more)toast('Gemerkt. '+more+(more===1?' weiterer offener Umsatz':' weitere offene Umsätze')+' von diesem Empfänger wurde'+(more===1?'':'n')+' gleich mit zugeordnet.');
-      save();if(ui.filter==='open'&&tx.type!=='open'){t.closest('.tx').classList.add('done');setTimeout(render,450)}else if(more)render();else $('#txlist').innerHTML=txList();return}
+      save();if(ui.filter==='open'&&tx.type==='expense'&&immoOn()&&!tx.propertyId&&S.props.length){KEEP_TX=tx.id;$('#txlist').innerHTML=txList();toast('Gehört das zu einer Immobilie? Dann rechts das Objekt wählen.')}else if(ui.filter==='open'&&tx.type!=='open'){t.closest('.tx').classList.add('done');setTimeout(render,450)}else if(more)render();else $('#txlist').innerHTML=txList();return}
     const old=tx[t.dataset.f];tx[t.dataset.f]=t.value;
     if(t.dataset.f==='propertyId'&&tx.type==='expense'){const k=learnKey(tx);if(k){S.learn=S.learn||{};const v={t:'expense',c:tx.category||''};if(tx.propertyId)v.p=tx.propertyId;S.learn[k]=v;
       S.txs.forEach(o=>{if(o!==tx&&o.type==='expense'&&(o.category||'')===(tx.category||'')&&(o.propertyId||'')===(old||'')&&learnKey(o)===k)o.propertyId=tx.propertyId})}}
@@ -3423,7 +3424,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.42.0';
+const APP_VER='1.42.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
