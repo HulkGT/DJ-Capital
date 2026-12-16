@@ -677,7 +677,7 @@ function vImmo(){
   +others.map(u=>'<button class="item dim" data-act="unit" data-id="'+u.id+'"><span class="it"><strong>'+esc(unitLabel(u))+'</strong><small>'+esc(u.tenant||'Leer')+'</small></span><span class="ir">'+pill('none')+'</span></button>').join('')+'</div>'
   +'<div class="h2row" style="margin-top:8px"><h3>Ergebnis '+y+'</h3><div class="mbar sm"><button class="ic" data-act="yearPrev" aria-label="Vorjahr">‹</button><button class="ic" data-act="yearNext" aria-label="Nächstes Jahr">›</button></div></div>'
   +objs.map(o=>'<details class="obj"><summary><span class="it"><strong>'+esc(o.p.name)+'</strong><small>Miete '+eur(o.inc)+' · Ausgaben '+eur(o.out)+'</small></span><span class="num big '+(o.inc-o.out<0?'neg':'pos')+'">'+eur(o.inc-o.out)+'</span></summary>'+expDetail(ex.filter(t=>t.propertyId===o.p.id))+'</details>').join('')
-  +'<div class="h2row" style="margin-top:8px"><h3>Objekte</h3><button data-act="addProp">+ Objekt</button></div><div class="list">'+S.props.map(p=>'<button class="item" data-act="editProp" data-id="'+p.id+'"><span class="it"><strong>'+esc(p.name)+'</strong><small>'+esc([p.address,p.country].filter(Boolean).join(' · '))+'</small></span><span class="chev">›</span></button>').join('')+'</div>';
+  +(S.props.length?'':'<div class="h2row" style="margin-top:8px"><h3>Objekte</h3><button data-act="addProp">+ Objekt</button></div>');
 }
 /* ---------- Verträge & Dokumente: Ende-zu-Ende verschlüsselt, getrennt vom Datenstand ---------- */
 function docSection(u){const L=(S.docs||[]).filter(d=>d.unitId===u.id).sort((x,y)=>(y.date||'').localeCompare(x.date||''));
@@ -1496,6 +1496,8 @@ function bkIngest(a,txs,bals,T){let added=0,auto=0,dup=0;const used=new Set();
     if(autoAssign2(tx)){auto++;if(tx.type==='rent')dedupeExcel(tx)}S.txs.push(tx);added++}
   const L=bals||[];const pick=BK_BAL.map(k=>L.find(z=>z.balance_type===k)).find(Boolean)||L[0];
   if(pick&&pick.balance_amount){const ac=accOf(a.accId);if(ac){const v=Math.round(parseFloat(pick.balance_amount.amount)*100)/100;if(isFinite(v))balPut(ac,T,v)}}
+  else if(!L.length){/* 1.39.0: Bank lieferte keinen Stand (Raiffeisen spart Abrufe) – Stand = letzter Stand + neuere Buchungen */
+    const ac=accOf(a.accId);if(ac&&(ac.history||[]).length){balSort(ac);const H=ac.history,l=H[H.length-1];if(l.date<T){const sum=S.txs.filter(t=>t.accountId===ac.id&&(t.ebid||t.src==='bank')&&t.date>l.date).reduce((x,t)=>x+t.amount,0);balPut(ac,T,Math.round((l.value+sum)*100)/100)}}}
   if(!a.last||a.last<T)a.last=T;return {added,auto,dup}}
 /* ---------- Automatischer Abruf (Worker-Zeitplan 9/14/18 Uhr, Ende-zu-Ende verschlüsselt) ---------- */
 let bkSched={active:false,hours:[9,14,18],last_run:0,ok:null};
@@ -1510,9 +1512,9 @@ async function bkOpenBlob(blob){const o=JSON.parse(blob),ek=bk().ek;if(!ek)throw
   const key=await crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.iv)},key,b64d(o.ct))))}
 async function bkSchedPush(force){if(!loggedIn()||!acct.bank)return;const b=bk();
-  const acc=b.conns.filter(c=>c.err!=='expired').flatMap(c=>c.accounts.map(a=>({uid:a.uid,last:a.last||''})));
+  const acc=b.conns.filter(c=>c.err!=='expired').flatMap(c=>c.accounts.map(a=>{const o={uid:a.uid,last:a.last||''};if(/raiffeisen|rba/i.test((c.aspsp&&c.aspsp.name)||''))o.lim=1;return o}));
   let ek=null;if(acc.length)ek=await bkKeys();
-  const body={pub:ek?JSON.stringify(ek.pub):'',accounts:acc},sig=JSON.stringify([ek&&ek.pub.x,acc.map(a=>a.uid)]);
+  const body={pub:ek?JSON.stringify(ek.pub):'',accounts:acc},sig=JSON.stringify([ek&&ek.pub.x,acc.map(a=>a.uid+(a.lim?'!':''))]);
   let prev=null;try{prev=JSON.parse(localStorage.getItem('djc-sched')||'null')}catch(e){}
   try{if(force||!prev||prev.sig!==sig||Date.now()-prev.t>12*3600e3){const j=await bkApi('/sched',{method:'PUT',body:JSON.stringify(body)});bkSched.active=!!j.active;if(j.hours)bkSched.hours=j.hours;try{localStorage.setItem('djc-sched',JSON.stringify({sig,t:Date.now()}))}catch(e){}}
     const g=await bkApi('/sched');Object.assign(bkSched,g,{ok:true})}
@@ -1534,7 +1536,7 @@ function bkSchedInfo(){if(!loggedIn()||!acct.bank||!bk().conns.length)return '';
   return '<section class="group"><h3>Automatischer Abruf</h3>'+(bkSched.active?'<p class="hint">Die Umsätze werden täglich um '+(bkSched.hours||[]).map(h=>h+':00').join(', ')+' Uhr abgerufen und verschlüsselt für dich bereitgelegt. Nächster Abruf: '+bkNextRun()+'.</p>'
     :bkSched.ok===false?'<p class="hint">Der Server unterstützt den automatischen Abruf noch nicht. Bis dahin ruft die App beim Öffnen ab.</p>':(localStorage.getItem('djc-sched')?'<p class="hint">Automatischer Abruf ist eingerichtet. Uhrzeiten werden geladen …</p>':'<p class="hint">Wird eingerichtet …</p>'))
     +errs.map(c=>'<p class="hint neg">'+esc(c.aspsp.name)+': '+(c.lastErr==='NETWORK'?'Beim letzten Abruf brach die Verbindung zum Server ab.':'Beim letzten Abruf kam ein Fehler von der Bank ('+esc(c.lastErr)+(c.lastMsg?': '+esc(c.lastMsg):'')+'). Meist ist das vorübergehend.')+'</p>').join('')
-    +(bkSched.active?'<button class="small" data-act="bkRun">Jetzt abrufen</button>':'')+'</section>'}
+    +'</section>'}
 function bkFuzzy(accId,amount,date,used,pred){const d0=Date.parse(date);
   return S.txs.find(t=>!used.has(t.id)&&pred(t)&&(t.accountId||'')===(accId||'')&&Math.abs(t.amount-amount)<0.005&&Math.abs(Date.parse(t.date)-d0)<=(t.src==='manual'?10:3)*864e5)}
 /* 1.28.0: Eintrag von Hand mit echter Bankbuchung zusammenlegen, Zuordnung bleibt */
@@ -1571,8 +1573,7 @@ function bankAfterBoot(){if(BK_CB&&!bankAfterBoot.done){bankAfterBoot.done=true;
   bkAuto();if(typeof mailPull==='function')setTimeout(()=>{mailPull();invSync()},1500)}
 async function bkAuto(){if(!bkReady()||!bk().conns.length)return;
   if(loggedIn()){await bkSchedPush(false);try{if(!locked&&!authOpen)render()}catch(e){}await bkInbox();
-    if(bkSched.active&&bkSched.last_run&&Date.now()-bkSched.last_run<16*3600e3)return}
-  if(loggedIn()&&bkSched.active){if(Date.now()-(bk().lastFetch||0)>4*3600e3)bkRun(false);return}
+    if(bkSched.active)return}/* 1.39.0: kein zusätzlicher Abruf beim Öffnen – der Worker ruft um die eingestellten Zeiten ab */
   if(Date.now()-(bk().lastFetch||0)>4*3600e3)bkFetch(false)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!locked&&loggedIn()&&Date.now()-bkInboxT>120e3)bkInbox().then(()=>{if(curTab()==='mehr')render()})});
 setInterval(()=>{if(!document.hidden&&S&&!locked&&loggedIn())bkInbox()},15*60e3);
@@ -1928,11 +1929,23 @@ function billWhere(b,text){const T=String(text||'')+' '+(b.ref||'')+' '+(b.purpo
   if(best){const m=best.m;b.meterId=m.id;b.propertyId=m.propertyId;b.place=m.place||'';b.kind=m.kind||'';return}
   const low=T.toLowerCase();for(const p of S.props||[]){const st=String(p.address||'').toLowerCase().split(',')[0].trim();if(st.length>=6&&low.includes(st)){b.propertyId=p.id;return}}}
 function billWhereText(b){const p=propOf(b.propertyId);if(!p)return '';return [p.name,b.place,b.kind].filter(Boolean).join(' · ')}
+function billScore(name,text,code){const n=(name||'').toLowerCase(),t=(text||'').toLowerCase();let v=0;
+  if(code)v+=10;
+  if(/rechnung|invoice|ra[cč]un|faktur|uplatnic|beleg|quittung/.test(n))v+=4;
+  if(/agb|gesch[äa]ftsbeding|bedingungen|terms|widerruf|datenschutz|privacy|uvjeti|op[cć]i uvjeti|preisliste|cjenik|info|newsletter|flyer|katalog/.test(n))v-=8;
+  if(/rechnungsnummer|rechnung nr|rechnungs-nr|invoice (no|number)|broj ra[cč]una|ra[cč]un br|r\.? ?br\./.test(t))v+=5;
+  if(/zu zahlen|zahlbar|f[äa]llig|gesamtbetrag|rechnungsbetrag|summe|ukupno|za platiti|iznos|rok pla[cć]anja|total due|amount due/.test(t))v+=3;
+  if(/\d{1,3}(?:[.\s]\d{3})*,\d{2} ?(€|eur)|(€|eur) ?\d/.test(t))v+=1;
+  if(/allgemeine gesch[äa]ftsbedingungen|§ ?1 geltungsbereich|widerrufsbelehrung|op[cć]i uvjeti poslovanja|datenschutzerkl[äa]rung/.test(t))v-=8;
+  return v}
 async function billFromMail(meta){const id=uid(),f=(meta.files||[])[0];
   const b={id,mid:meta.id,from:meta.from||'',subject:meta.subject||'',recv:(meta.date||new Date().toISOString()).slice(0,10),files:meta.files||[],status:'open',created:Date.now()};
   const em=(b.from.match(/<([^>]+)>/)||[0,b.from])[1].trim().toLowerCase();b.email=em;
   b.payee=(b.from.replace(/<[^>]*>/,'').replace(/"/g,'').trim())||em;
-  let scan=null;for(const ff of meta.files||[]){try{const bytes=await mailFile(ff.fid);const s=await scanBill(bytes,ff.type);if(!scan||(s.code&&!scan.code))scan=s;if(s.code)break}catch(e){}}
+  /* 1.39.0: alle Anhänge lesen und bewerten – AGB & Co. aussortieren, die eigentliche Rechnung nach vorne */
+  let scan=null,best=-99;const sc=[];for(const ff of meta.files||[]){let s0={text:'',code:''};try{const bytes=await mailFile(ff.fid);s0=await scanBill(bytes,ff.type)}catch(e){}
+    const v=billScore(ff.name||'',s0.text||'',!!s0.code);sc.push({ff,v});if(v>best){best=v;scan=s0}}
+  if(sc.length){sc.sort((x,y)=>y.v-x.v);b.files=sc.filter(x=>x.v>-5||x===sc[0]).map(x=>x.ff);b.other=sc.filter(x=>x.v<=-5&&x!==sc[0]).map(x=>x.ff.name||'');b.unsure=best<3}
   const g=textGuess((scan&&scan.text||'')+' '+(meta.text||''));
   const p=scan&&scan.code?(parseHub3(scan.code)||parseEpc(scan.code)):null;
   if(p){b.amount=p.amount;b.payee=p.payee||b.payee;b.iban=p.iban;b.ref=p.ref;b.purpose=p.purpose;b.code=p.kind}
@@ -1971,7 +1984,7 @@ async function billView(id){const b=bills().find(x=>x.id===id);if(!b||!b.files||
 function billDue(b){if(!b.due)return '';const d=daysTo(b.due);return d<0?'seit '+(-d)+(d===-1?' Tag':' Tagen')+' fällig':d===0?'heute fällig':'fällig in '+d+(d===1?' Tag':' Tagen')}
 function billRow(b,compact){const late=b.due&&daysTo(b.due)<0&&b.status==='open';
   return '<div class="bill'+(b.status!=='open'?' done':'')+(late?' late':'')+'"><div class="bhead"><span class="bic">'+ICON.bill+'</span><span class="bt2"><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(billWhereText(b)?'<i class="bwhere">'+esc(billWhereText(b))+'</i>':'')+(b.status==='paid'?'Bezahlt am '+dfmt(b.paidDate||todayISO()):b.status==='ignored'?(b.own?'Deine eigene Rechnung an einen Kunden':'Keine Rechnung'):(b.due?esc(billDue(b))+' · '+dfmt(b.due):'Eingegangen am '+dfmt(b.recv))+(b.part?' · Rechnung '+b.part:''))+'</small></span><span class="num'+(b.status==='open'?'':' muted')+'">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>'
-    +(compact?'':'<div class="bmeta">'+(b.subject?'<small>'+esc(b.subject)+'</small>':'')+(b.iban?'<small>IBAN '+esc(b.iban)+(b.ref?' · '+esc(b.ref):'')+'</small>':'')+'</div>')
+    +(b.unsure&&b.status==='open'?'<p class="hint" style="margin:4px 0">Bitte prüfen: In der E-Mail war keine eindeutige Rechnung. Ist das keine Rechnung, tippe „Keine Rechnung“.</p>':'')+(compact?'':'<div class="bmeta">'+(b.subject?'<small>'+esc(b.subject)+'</small>':'')+(b.other&&b.other.length?'<small>Nicht als Rechnung gezählt: '+esc(b.other.join(', '))+'</small>':'')+(b.iban?'<small>IBAN '+esc(b.iban)+(b.ref?' · '+esc(b.ref):'')+'</small>':'')+'</div>')
     +(b.status==='open'?'<div class="form bact">'+(isDebit(b)?'<span class="hint" style="margin:0">Wird per Lastschrift abgebucht'+(debitAcc(b)?' ('+esc(debitAcc(b))+')':'')+', die App hakt sie dann selbst ab.</span>':'<button data-act="billPaid" data-id="'+b.id+'">Schon bezahlt</button><button data-act="billNo" data-id="'+b.id+'">Keine Rechnung</button>')+(compact?'':'<button data-act="billView" data-id="'+b.id+'">Rechnung ansehen</button><button data-act="billMore" data-id="'+b.id+'">…</button>')+'</div>':'')+'</div>'}
 function billCard(){if(!mailOn())return '';const L=billOpen();if(!L.length)return '';
   return '<section class="card accent ab"><div class="h2row"><h3><span class="hic">'+ICON.bill+'</span>Rechnungen · '+L.length+' offen</h3><a class="lnk" href="#mehr/bills">Alle ›</a></div>'+L.slice(0,2).map(b=>billRow(b,true)).join('')+'</section>'}
@@ -2240,7 +2253,7 @@ function vAkte(){
       +'<span class="akg"><span><i>Kaution</i><b class="num">'+(u.deposit?eur(+u.deposit):'–')+'</b>'+(u.depNote?'<em>'+esc(u.depNote)+'</em>':'')+'</span>'
       +'<span><i>'+(u.end?'Auszug':'Vertrag bis')+'</i><b>'+(ce?dfmt(ce):'–')+'</b>'+(u.end&&u.cancel?'<em>gekündigt von '+(u.cancel.by==='ich'?'dir':u.cancel.by==='beide'?'beiden':'Mieter')+(u.cancel.date?' am '+dfmt(u.cancel.date):'')+'</em>':ce&&+u.renew?'<em>danach + '+(+u.renew)+' Monate</em>':'')+'</span>'
       +'<span><i>Kündigen bis</i><b>'+(k?dfmt(k):'–')+'</b>'+(+u.noticeMonths?'<em>Frist '+(+u.noticeMonths)+' Monate</em>':'')+'</span>'
-      +'<span><i>Beglaubigt</i><b>'+(u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'offen')+'</b></span></span>'+((u.past||[]).length?'<small class="akpast">Vorher: '+u.past.slice(-2).reverse().map(x=>esc(x.tenant)+(x.end?' bis '+monthLabel(x.end):'')).join(' · ')+'</small>':'')+'</button><span class="akbtns">'+((()=>{const d=dc.find(isCtrDoc)||cd;return d?'<button class="small" data-act="docOpen" data-id="'+d.id+'">Vertrag öffnen</button>':''})())+'<button class="small" data-act="cancelDlg" data-id="'+u.id+'">'+(u.end?'Kündigung ändern':'Gekündigt')+'</button></span></div>'}).join('')
+      +'<span><i>Beglaubigt</i><b>'+(u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'offen')+'</b></span></span>'+'</button><span class="akbtns">'+((()=>{const d=dc.find(isCtrDoc)||cd;return d?'<button class="small" data-act="docOpen" data-id="'+d.id+'">Vertrag öffnen</button>':''})())+'<button class="small" data-act="cancelDlg" data-id="'+u.id+'">'+(u.end?'Kündigung ändern':'Gekündigt')+'</button></span></div>'}).join('')
     :'<div class="empty sm">Noch keine Einheit in diesem Objekt.</div>';
   /* Fixe Nebenkosten */
   const F=(S.fixcosts||[]).filter(f=>f.propertyId===p.id),fy=F.filter(f=>fxOn(f)).reduce((s,f)=>s+f.amount*f.perYear,0);
@@ -2259,12 +2272,13 @@ function vAkte(){
   const M=(S.meterDevs||[]).filter(m=>m.propertyId===p.id).sort((a,b)=>a.kind.localeCompare(b.kind)||(a.place||'').localeCompare(b.place||'','de',{numeric:true}));
   const met=M.length?'<div class="list">'+M.map(m=>'<button class="item plan" data-act="meter" data-id="'+m.id+'"><span class="picon mk-'+(MKIND[m.kind]||'')+'" aria-hidden="true"><svg viewBox="0 0 24 24">'+(MICON[m.kind]||MICON.Wasser)+'</svg></span><span class="it"><strong>'+esc(m.kind)+' · '+esc(m.place||'')+'</strong><small>'+[m.number?'Nr. '+esc(m.number):'',m.omm?'OMM '+esc(m.omm):'',m.account?'Vertragskonto '+esc(m.account):'',m.code?'Šifra '+esc(m.code):''].filter(Boolean).join(' · ')+((m.number||m.omm)?'':'Zählernummer fehlt')+'</small></span><span class="chev">›</span></button>').join('')+'</div>':'<div class="empty sm">Noch keine Zähler für dieses Objekt.</div>';
   const sec=(n,c,t,sub,body,btn)=>'<section class="aksec '+c+'"><div class="akt1"><span class="sno">'+n+'</span><span class="it"><strong>'+t+'</strong>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+(btn||'')+'</div>'+body+'</section>';
-  return '<div class="h2row"><h3>Objekt-Akte</h3><button class="small" data-act="remAkte" data-id="'+p.id+'">+ Erinnerung</button></div>'+chips
+  return '<div class="h2row"><h3>Objekt-Akte</h3><span class="btns"><button class="small" data-act="editProp" data-id="'+p.id+'">Objekt bearbeiten</button><button class="small" data-act="addProp">+ Objekt</button><button class="small" data-act="remAkte" data-id="'+p.id+'">+ Erinnerung</button></span></div>'+chips
     +sec(1,'k1','Verträge & Kautionen',U.length?'Kautionen zusammen '+eur(depSum):'','<button class="akup" data-act="akteUp">'+ICON.up+'<span><b>Vertrag hochladen</b><small>PDF oder Foto · die App erkennt die Einheit</small></span></button><div class="aklist">'+con+'</div>')
     +sec(2,'k2','Fixe Nebenkosten',(F.length||akteTaxY(p))?eur(Math.round(fy+akteTaxY(p)))+' im Jahr inkl. Steuer · '+eur(Math.round((fy+akteTaxY(p))/12))+' im Monat':'',akteTaxRow(p)+fix)
     +sec(3,'k3','Reparaturen',R.length?'pro Einheit und Jahr':'',ychips+repBox,'<button class="small" data-act="repAdd">+ Reparatur</button>')
     +sec(4,'k4','Gekaufte Geräte','',dev)
-    +sec(5,'k5','Brutto → Netto','Miete nach Nebenkosten, Steuer und Rücklage',nettoHtml([p.id],true));
+    +sec(5,'k3','WLAN',(p.wifi||[]).length?'':'Netzname und Passwort fürs ganze Objekt',wifiHtml(p),'<button class="small" data-act="wifiAdd">+ WLAN</button>')
+    +sec(6,'k5','Brutto → Netto','Miete nach Nebenkosten, Steuer und Rücklage',nettoHtml([p.id],true));
 }
 function repDlg(id,pre){const p=akteP(),r=id?(S.repairs||[]).find(x=>x.id===id):Object.assign({propertyId:p.id,unitId:'',date:monthOf(todayISO()),title:'',amount:'',ins:''},pre||{});if(!r)return;const iy=r.insPaid===true||+r.ins>0;
   const n=v=>v===''||v==null||v===0?'':String(v).replace('.',','),U=S.units.filter(u=>u.propertyId===r.propertyId);
@@ -2910,7 +2924,7 @@ function firmaTaxTiles(y){const X=firmaTax(y);if(!X.f)return '';
   return '<section class="fsum ftax"><button data-act="fTax"><span>Steuer '+y+' geschätzt ›</span><b class="num neg">'+eur(Math.round(X.tax))+'</b></button>'
     +'<button data-act="fTax"><span>'+(r>=0?'Noch zurücklegen ›':'Erstattung erwartet ›')+'</span><b class="num '+(r>=0?'warn':'pos')+'">'+eur(Math.round(Math.abs(r)))+'</b></button>'
     +'<button data-act="fTax"><span>Gewinn '+y+' nach Steuern ›</span><b class="num">'+eur(Math.round(X.net))+'</b></button></section>'
-    +'<p class="hint ftaxh">Diese drei Kacheln gelten fürs ganze Jahr '+y+(X.proj?', hochgerechnet aus '+String(X.mon).replace('.',',')+' Monaten':'')+'. Nur für dich gerechnet (Einzelveranlagung), Tarif 2026. Keine Steuerberatung.</p>'}
+    +'<p class="hint ftaxh">Diese drei Kacheln gelten fürs ganze Jahr '+y+(X.proj?', hochgerechnet aus '+String(X.mon).replace('.',',')+' Monaten':'')+'. Nur für dich gerechnet (Einzelveranlagung), Tarif 2026. Keine Steuerberatung.</p>'+taxZones(X.G)}
 function fTaxDlg(){const y=+fq().slice(0,4),X=firmaTax(y),R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
   let h='<div class="mhead"><div><h3>Steuer '+y+'</h3><small>So rechnet die App</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><div class="elist kvs">'
     +R('Ergebnis vom Firmenkonto',eur(Math.round(X.res)),'Umsatz minus Ausgaben bis heute')
@@ -3219,7 +3233,9 @@ I18N.push(['Smart-Lock-Karten/Chips','Smart lock cards/fobs','Kartice/čipovi pa
 /* ===== 1.32.0: Alte Mieter unter Immobilien → Infos; OIB aus dem Vertrag; Namensänderung von Hand fragt nach ===== */
 const pastAll=()=>{const L=[];S.units.forEach(u=>(u.past||[]).forEach(x=>{if(!x.id)x.id=uid();L.push({x,u})}));return L.sort((a,b)=>(b.x.end||'').localeCompare(a.x.end||''))};
 function pastHtml(){const L=pastAll();return '<div class="h2row" style="margin-top:16px"><h3>Alte Mieter</h3><button class="small" data-act="pastDlg">+ Alter Mieter</button></div>'
-  +(L.length?'<div class="elist kvs">'+L.map(({x,u})=>'<button class="erow ebtn" data-act="pastDlg" data-id="'+x.id+'"><span><b>'+esc(x.tenant||'–')+'</b><small>'+esc(unitLabel(u))+(x.oib?' · OIB '+esc(x.oib):'')+'</small></span><span class="num">'+(x.start?mfmt(x.start):'?')+' – '+(x.end?mfmt(x.end):'?')+' ›</span></button>').join('')+'</div>':'<p class="hint">Noch keine. Zieht ein Mieter aus, landet er automatisch hier. Ältere kannst du mit „+ Alter Mieter“ nachtragen.</p>')}
+  +(L.length?(()=>{const row=({x,u})=>'<button class="erow ebtn" data-act="pastDlg" data-id="'+x.id+'"><span><b>'+esc(x.tenant||'–')+'</b><small>'+esc(unitLabel(u))+(x.oib?' · OIB '+esc(x.oib):'')+'</small></span><span class="num">'+(x.start?mfmt(x.start):'?')+' – '+(x.end?mfmt(x.end):'?')+' ›</span></button>';
+    const G={};L.forEach(r=>{const y=(r.x.end||r.x.start||'').slice(0,4)||'Ohne Datum';(G[y]=G[y]||[]).push(r)});const Ys=Object.keys(G).sort((a,b)=>b.localeCompare(a));
+    return Ys.map((y,i)=>'<details class="obj pastyr"'+(i===0?' open':'')+'><summary><span class="it"><strong>'+(y==='Ohne Datum'?y:'Ausgezogen '+y)+'</strong><small>'+G[y].length+(G[y].length===1?' Mieter':' Mieter')+'</small></span><span class="chev">›</span></summary><div class="elist kvs">'+G[y].map(row).join('')+'</div></details>').join('')})():'<p class="hint">Noch keine. Zieht ein Mieter aus, landet er automatisch hier. Ältere kannst du mit „+ Alter Mieter“ nachtragen.</p>')}
 {const _vi=vInfos;vInfos=function(){return _vi.apply(this,arguments)+pastHtml()}}
 function pastDlg(id){const f=id?pastAll().find(r=>r.x.id===id):null,x=f?f.x:{},uid0=f?f.u.id:'';
   modal('<h3>'+(f?'Alter Mieter':'Alten Mieter nachtragen')+'</h3><label>Name<input id="f-pn" value="'+esc(x.tenant||'')+'"></label><label>Einheit<select id="f-pu">'+S.units.map(u=>'<option value="'+u.id+'"'+sel(u.id===uid0)+'>'+esc(unitLabel(u))+'</option>').join('')+'</select></label><div class="grid2"><label>Von<input type="month" id="f-ps" value="'+esc(x.start||'')+'"></label><label>Bis<input type="month" id="f-pe" value="'+esc(x.end||'')+'"></label></div><label>OIB<input id="f-po" inputmode="numeric" maxlength="11" value="'+esc(x.oib||'')+'"></label>'
@@ -3399,7 +3415,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.38.2';
+const APP_VER='1.39.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3465,3 +3481,43 @@ function accLinesChart(total){const T=todayISO(),Yr=T.slice(0,4),A=accsVis();if(
    +ends.map(e=>'<text x="'+(Math.min(lx,W-R)+7).toFixed(1)+'" y="'+(e.y+3.5).toFixed(1)+'" class="ct" style="fill:'+e.c+';font-weight:700">'+kfmt(e.val)+'</text>').join('')+'</svg>';
   const row=(n,c,v,d,b)=>'<div class="ali'+(b?' tot':'')+'"><i style="background:'+c+'"></i><span>'+esc(n)+'</span><b class="num">'+eur(Math.round(v))+'</b><em class="num '+(d>=0?'pos':'neg')+'">'+(d>=0?'+':'−')+eur(Math.round(Math.abs(d)))+'</em></div>';
   return svg+'<div class="aleg">'+row('Gesamt','var(--ink)',total,total-tot[0],1)+S2.map(x=>row(x.a.name,x.c,x.v[x.v.length-1],x.v[x.v.length-1]-x.v[0])).join('')+'</div>'}
+
+/* 1.39.0: Zeitstempel je Eintrag – beim Abgleich gewinnt die neuere Änderung */
+let STAMP_C=null;
+function stampAll(o,init){if(!o)return;const C=init||!STAMP_C?{}:STAMP_C,now=Date.now();
+  ARR_KEYS.forEach(k=>(o[k]||[]).forEach(x=>{if(!x||!x.id)return;const m=x._m;delete x._m;const j=JSON.stringify(x);if(m!=null)x._m=m;const key=k+':'+x.id;
+    if(!init&&STAMP_C&&STAMP_C[key]!==j)x._m=now;C[key]=j}));STAMP_C=C}
+{const _ds=doSave;doSave=async function(){try{if(S)stampAll(S,!STAMP_C)}catch(e){}return _ds.apply(this,arguments)}}
+{const _as2=applyServer;applyServer=async function(obj){const r=await _as2.apply(this,arguments);try{stampAll(S,true)}catch(e){}return r}}
+{const _r=render;render=function(){try{if(S&&!STAMP_C)stampAll(S,true)}catch(e){}return _r.apply(this,arguments)}}
+{const _mi2=mergeInto;mergeInto=function(local,server){const keep={};try{ARR_KEYS.forEach(k=>{(local[k]||[]).forEach(x=>{if(x&&x.id)keep[k+':'+x.id]=x})})}catch(e){}
+  const r=_mi2.apply(this,arguments);
+  try{ARR_KEYS.forEach(k=>{const sv={};(server[k]||[]).forEach(y=>{if(y&&y.id)sv[y.id]=y});
+    (local[k]||[]).forEach((x,i)=>{if(!x||!x.id)return;const s=sv[x.id],l=keep[k+':'+x.id];if(!s||!l)return;const ls=l._m||0,ss=s._m||0;if(!ls&&!ss)return;local[k][i]=ss>ls?s:l})})}catch(e){}
+  try{stampAll(local,true)}catch(e){}return r}}
+
+/* 1.39.0: WLAN pro Objekt (verschlüsselt wie alles andere) */
+function wifiHtml(p){const L=p.wifi||[];if(!L.length)return '<div class="empty sm">Noch kein WLAN eingetragen.</div>';
+  return '<div class="list">'+L.map((w,i)=>'<div class="item wifi"><span class="it"><strong>'+esc(w.ssid||'WLAN')+'</strong><small>'+(w.note?esc(w.note)+' · ':'')+'Passwort: <span class="wpw" data-pw="'+esc(w.pass||'')+'">••••••••</span></small></span><span class="btns"><button class="small" data-act="wifiShow" data-i="'+i+'">Zeigen</button><button class="small" data-act="wifiCopy" data-i="'+i+'">Kopieren</button><button class="small" data-act="wifiEdit" data-i="'+i+'">Ändern</button></span></div>').join('')+'</div>'}
+function wifiDlg(i){const p=akteP();if(!p)return;const w=i!=null?(p.wifi||[])[i]:{ssid:'',pass:'',note:''};if(!w)return;
+  modal('<h3>'+(i!=null?'WLAN ändern':'Neues WLAN')+'</h3><p class="hint">Gilt für '+esc(p.name)+'. Wird verschlüsselt gespeichert.</p><label>Netzname (SSID)<input id="f-wss" value="'+esc(w.ssid||'')+'" autocomplete="off"></label><label>Passwort<input id="f-wpw" value="'+esc(w.pass||'')+'" autocomplete="off" spellcheck="false"></label><label>Hinweis (optional)<input id="f-wno" value="'+esc(w.note||'')+'" placeholder="z. B. Router im Flur, Gäste-Netz"></label><div class="mact">'+(i!=null?'<button class="danger" data-act="wifiDel" data-i="'+i+'">Löschen</button>':'')+'<button data-act="close">Abbrechen</button><button class="primary" data-act="wifiSave" data-i="'+(i!=null?i:'')+'">Speichern</button></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="wifi"]');if(!b)return;const a=b.dataset.act,p=akteP();if(!p)return;e.stopPropagation();e.preventDefault();const i=b.dataset.i===''||b.dataset.i==null?null:+b.dataset.i;
+  if(a==='wifiAdd')wifiDlg(null);else if(a==='wifiEdit')wifiDlg(i);
+  else if(a==='wifiShow'){const el=b.closest('.item').querySelector('.wpw');const on=el.textContent!=='••••••••';el.textContent=on?'••••••••':el.dataset.pw;b.textContent=on?'Zeigen':'Verbergen'}
+  else if(a==='wifiCopy'){const w=(p.wifi||[])[i];if(w)navigator.clipboard.writeText(w.pass||'').then(()=>toast('Passwort kopiert.'),()=>toast('Kopieren ging nicht.'))}
+  else if(a==='wifiDel'){p.wifi=(p.wifi||[]).filter((_,k)=>k!==i);closeModal();save();render()}
+  else if(a==='wifiSave'){const o={ssid:$('#f-wss').value.trim(),pass:$('#f-wpw').value,note:$('#f-wno').value.trim()};if(!o.ssid&&!o.pass){toast('Bitte Netzname oder Passwort eintragen.');return}p.wifi=p.wifi||[];if(i!=null)p.wifi[i]=o;else p.wifi.push(o);closeModal();save();render();toast('WLAN gespeichert.')}},true);
+
+/* 1.39.0: Steuerzonen 2026 (§ 32a EStG) – wo du stehst und wann die nächste Stufe beginnt */
+function margRate(x){if(x<=12348)return 0;if(x<=17799){const y=(x-12348)/1e4;return (2*914.51*y+1400)/1e4}if(x<=69878){const z=(x-17799)/1e4;return (2*173.10*z+2397)/1e4}return x<=277825?.42:.45}
+function taxZones(G){const Z=[{to:12348,w:16,l:'0 %',n:'steuerfrei'},{to:17799,w:14,l:'14–24 %',n:'Zone 2'},{to:69878,w:40,l:'24–42 %',n:'Zone 3'},{to:277825,w:20,l:'42 %',n:'Spitzensteuersatz'},{to:Infinity,w:10,l:'45 %',n:'Reichensteuer'}];
+  const x=Math.max(0,G||0);let pos=0,from=0,zi=0;for(let i=0;i<Z.length;i++){const z=Z[i];if(x<=z.to){zi=i;const span=(z.to===Infinity?z.to:z.to)-from;pos+=z.to===Infinity?z.w*.3:z.w*((x-from)/span);break}pos+=z.w;from=z.to}
+  const mr=Math.round(margRate(x)*100),nx=Z[zi].to,next=Z[zi+1];
+  const cols=['var(--good)','#9bd36b','var(--warn)','var(--bad)','#c0306a'];
+  return '<section class="tzone"><div class="h2row"><h3>Deine Steuerstufe '+todayISO().slice(0,4)+'</h3></div>'
+   +'<div class="tzbar">'+Z.map((z,i)=>'<span style="flex:'+z.w+';background:'+cols[i]+(i===zi?'':';opacity:.38')+'"></span>').join('')+'<i class="tzmk" style="left:'+pos.toFixed(1)+'%"></i></div>'
+   +'<div class="tzlab">'+Z.map((z,i)=>'<span style="flex:'+z.w+'"'+(i===zi?' class="on"':'')+'>'+z.l+'</span>').join('')+'</div>'
+   +'<p class="hint">Gewinn hochgerechnet: <b class="num">'+eur(Math.round(x))+'</b>. Du liegst in <b>'+Z[zi].n+'</b>'+(mr?': jeder weitere Euro Gewinn kostet etwa <b>'+mr+' %</b> Einkommensteuer':'')+'.'
+   +(next&&nx!==Infinity?' Noch <b class="num">'+eur(Math.round(nx-x+1))+'</b> bis '+(zi===0?'die Steuer beginnt (14 %)':zi===2?'zum Spitzensteuersatz (42 %)':'zur nächsten Stufe ('+next.l+')')+'.':'')
+   +(x>24500?' Gewerbesteuer fällt an, weil der Gewinn über 24.500 € liegt.':' Gewerbesteuer erst ab 24.500 € Gewinn (noch <span class="num">'+eur(Math.round(24500-x))+'</span>).')
+   +' Gemeinsam mit Ehepartner gelten die doppelten Grenzen. Die App zieht Krankenversicherung & Co. noch nicht ab – dein echtes zu versteuerndes Einkommen ist meist niedriger.</p></section>'}

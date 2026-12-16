@@ -608,3 +608,13 @@ button.kv.kvb span small{display:block;font-size:.78rem;color:var(--muted)}
 .ali em{font-style:normal;font-size:.75rem;min-width:70px;text-align:right}
 .ali .pos{color:var(--good)}.ali .neg{color:var(--bad)}
 .ali.tot{font-weight:800;border-bottom:1px solid var(--line);padding-bottom:6px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.item.wifi{cursor:default}
+.wpw{font-family:ui-monospace,monospace;letter-spacing:.04em}
+.tzone{margin:10px 0 4px}
+.tzbar{position:relative;display:flex;gap:3px;height:12px;border-radius:7px;overflow:visible;margin:8px 0 6px}
+.tzbar span{border-radius:4px}
+.tzmk{position:absolute;top:-5px;width:4px;height:22px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+.tzlab{display:flex;gap:3px;font-size:.68rem;color:var(--muted)}
+.tzlab span{text-align:center;white-space:nowrap;overflow:hidden}
+.tzlab .on{color:var(--ink);font-weight:700}
