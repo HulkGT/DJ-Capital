@@ -3370,7 +3370,7 @@ async function ctrPages(file){try{const n=(file.name||'').toLowerCase(),out=[];c
   if(/^image\//.test(file.type)){const b=await createImageBitmap(file),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return [shot(c)]}
   if(!(/pdf/.test(file.type)||/\.pdf$/.test(n)))return [];const L=await loadPdfjs(),pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
   for(let i=1;i<=Math.min(pdf.numPages,6);i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2,1500/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(shot(c))}return out}catch(e){return []}}
-async function ctrParseAI(text,file){const o=ctrParse(text||'');if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false))return o;const scan=String(text||'').trim().length<200;if(scan&&!file)return o;
+async function ctrParseAI(text,file){const o=ctrParse(text||'');const scan=String(text||'').trim().length<200;if(scan)o._scan=true;if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)){if(scan)scanNote();return o}if(scan&&!file)return o;
   try{const body=scan?{images:await ctrPages(file)}:{text:String(text).slice(0,60000)};if(scan&&!body.images.length)return o;
     const j=await Promise.race([api('/ai/contract',{method:'POST',body:JSON.stringify(body)}),new Promise((_,r)=>setTimeout(()=>r({code:'TIMEOUT'}),90000))]);const a=j&&j.data;if(!a)return o;
     const num=v=>{const n=typeof v==='number'?v:hrNum(String(v==null?'':v).replace(/[^\d.,-]/g,''));return isFinite(n)&&n>0?Math.round(n*100)/100:null},dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
@@ -3387,6 +3387,7 @@ async function ctrParseAI(text,file){const o=ctrParse(text||'');if(aiOff||!logge
     if(Array.isArray(a.terms)){const t=a.terms.map(x=>String(x).trim()).filter(Boolean).slice(0,12);if(t.length)o.terms=t}
     if(a.isAmendment===true)o.amend=true;if(a.object)o.object=String(a.object).slice(0,200);o._ai=true}
   catch(e){if(e&&(e.status===501||e.code==='NO_AI'))aiOff=true}
+  if(scan&&!o._ai)scanNote();
   return o}
 /* Verlängerung und Sonderregeln übernehmen */
 CTR_F.push(['renew','Verlängert sich um',v=>v+' Monate'],['terms','Sonderregeln',v=>v.length+(v.length===1?' Punkt':' Punkte')]);
@@ -3427,7 +3428,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.42.2';
+const APP_VER='1.42.3';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3588,3 +3589,6 @@ try{document.documentElement.classList.toggle('dark',(localStorage.getItem('djc-
 {const _r=render;render=function(){const r=_r.apply(this,arguments);applyTheme();return r}}
 {const _vm=vMehr;vMehr=function(){const t=(S.settings&&S.settings.theme)||'dark';return _vm.apply(this,arguments)+'<div class="thm"><span class="hint" style="margin:0;align-self:center">Design:</span><button class="small'+(t!=='lila'?' primary':'')+'" data-act="theme" data-t="dark">Dunkel</button><button class="small'+(t==='lila'?' primary':'')+'" data-act="theme" data-t="lila">Lila</button></div>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="theme"]');if(!b)return;e.preventDefault();e.stopPropagation();S.settings=S.settings||{};S.settings.theme=b.dataset.t;save();render()},true);
+
+/* 1.42.3: Eingescannter Vertrag ohne KI – klar sagen statt still nichts zu tun */
+let scanNoteT=0;function scanNote(){if(Date.now()-scanNoteT<5000)return;scanNoteT=Date.now();setTimeout(()=>toast('Dieser Vertrag ist ein Scan (nur Bilder). Ohne KI kann die App ihn nicht lesen. Er ist gespeichert, bitte Miete, Mieter und Daten unter „Einheit bearbeiten“ eintragen.'),400)}
