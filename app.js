@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.43.0';
+const APP_VER='1.43.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3560,7 +3560,7 @@ function vPrivat(){const A=areaAccs('privat');
    +(A.length?areaHead('privat','Private Konten')+areaMonth('privat'):'<div class="empty">Noch kein privates Konto. Unter <a class="lnk" href="#konten">Konten</a> ein Konto öffnen, „Bearbeiten“ tippen und den Bereich auf „Privat“ stellen.</div>')}
 {const _vim=vImmo;vImmo=function(){const h=_vim.apply(this,arguments);if((ui.immo||'miete')!=='miete'||!areaAccs('immo').length)return h;
   const P=areaHead('immo','Mieteinnahmen-Konto')+areaMonth('immo'),i=h.indexOf('<div class="mbar">');return i>0?h.slice(0,i)+P+h.slice(i):h+P}}
-{const _vfi=vFirma;vFirma=function(){const h=_vfi.apply(this,arguments);if(!areaAccs('firma').length)return h;const c='<section class="card ahead"><small class="alab">Firmenkonto · '+todayISO().slice(0,4)+'</small><div class="wchart">'+areaChart('firma')+'</div></section>';
+{const _vfi=vFirma;vFirma=function(){const h=_vfi.apply(this,arguments);if(!areaAccs('firma').length)return h;const c=areaHead('firma','Firmenkonto');
   const i=h.indexOf('</div>');return i>0&&h.slice(0,i).includes('<h2')?h.slice(0,i+6)+c+h.slice(i+6):c+h}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="amPrev"],[data-act="amNext"]');if(!b)return;e.preventDefault();e.stopPropagation();ui.am=ui.am||{};const k=b.dataset.k,o=ui.am[k]==null?-1:ui.am[k];ui.am[k]=b.dataset.act==='amPrev'?o-1:Math.min(0,o+1);saveUi();render()},true);
 

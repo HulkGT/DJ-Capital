@@ -645,3 +645,6 @@ html.dark .chartbtn{background:none;border:0}
 html.dark .ct{fill:#8e97ab}
 .thm{display:flex;gap:8px;justify-content:center;margin:10px 0 0}
 html.dark .hero.whero{background:none;border:0}
+.aacc{background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+html.dark .aacc{background:#1f2533;border-color:#2b3242}
+.aacc:hover{border-color:var(--muted)}
