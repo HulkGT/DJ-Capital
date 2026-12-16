@@ -3370,7 +3370,9 @@ async function ctrPages(file){try{const n=(file.name||'').toLowerCase(),out=[];c
   if(/^image\//.test(file.type)){const b=await createImageBitmap(file),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return [shot(c)]}
   if(!(/pdf/.test(file.type)||/\.pdf$/.test(n)))return [];const L=await loadPdfjs(),pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
   for(let i=1;i<=Math.min(pdf.numPages,6);i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2,1500/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(shot(c))}return out}catch(e){return []}}
-async function ctrParseAI(text,file){const o=ctrParse(text||'');const scan=String(text||'').trim().length<200;if(scan)o._scan=true;if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)){if(scan)scanNote();return o}if(scan&&!file)return o;
+async function ctrParseAI(text,file){let scan=String(text||'').trim().length<200;
+  let ocr=false;if(scan&&file){try{const t2=await ocrText(file);if(t2&&t2.trim().length>=200){text=t2;scan=false;ocr=true}}catch(e){}}
+  const o=ctrParse(text||'');if(scan)o._scan=true;if(ocr)o._ocr=true;if(aiOff||!loggedIn()||(S.settings&&S.settings.aiCtr===false)){if(scan)scanNote();return o}if(scan&&!file)return o;
   try{const body=scan?{images:await ctrPages(file)}:{text:String(text).slice(0,60000)};if(scan&&!body.images.length)return o;
     const j=await Promise.race([api('/ai/contract',{method:'POST',body:JSON.stringify(body)}),new Promise((_,r)=>setTimeout(()=>r({code:'TIMEOUT'}),90000))]);const a=j&&j.data;if(!a)return o;
     const num=v=>{const n=typeof v==='number'?v:hrNum(String(v==null?'':v).replace(/[^\d.,-]/g,''));return isFinite(n)&&n>0?Math.round(n*100)/100:null},dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
@@ -3428,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.42.3';
+const APP_VER='1.43.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3592,3 +3594,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="theme
 
 /* 1.42.3: Eingescannter Vertrag ohne KI – klar sagen statt still nichts zu tun */
 let scanNoteT=0;function scanNote(){if(Date.now()-scanNoteT<5000)return;scanNoteT=Date.now();setTimeout(()=>toast('Dieser Vertrag ist ein Scan (nur Bilder). Ohne KI kann die App ihn nicht lesen. Er ist gespeichert, bitte Miete, Mieter und Daten unter „Einheit bearbeiten“ eintragen.'),400)}
+
+/* 1.43.0: Texterkennung (OCR) für eingescannte Verträge – läuft im Browser, nichts verlässt das Gerät */
+const TESS='./lib/ocr/tesseract.min.js',OCRB=new URL('./lib/ocr/',location.href).href;let tessP=null;
+function loadTess(){if(!tessP)tessP=loadScript(TESS).then(()=>window.Tesseract);tessP.catch(()=>{tessP=null});return tessP}
+async function ocrText(file){const P=await ctrPages(file);if(!P.length)return '';const T=await loadTess();if(!T)return '';
+  toast('Eingescannter Vertrag: Text wird erkannt … das dauert etwa 20–60 Sekunden.');
+  const w=await T.createWorker(['hrv','deu'],1,{workerPath:OCRB+'worker.min.js',corePath:OCRB,langPath:OCRB+'lang',gzip:true});let out='';
+  try{for(let i=0;i<P.length;i++){const r=await w.recognize('data:image/jpeg;base64,'+P[i]);out+=(r&&r.data&&r.data.text||'')+'\n'}}finally{try{await w.terminate()}catch(e){}}
+  if(out.trim().length>=200)toast('Text erkannt. Bitte die übernommenen Werte kurz prüfen, bei Scans kann sich die App verlesen.');return out}
