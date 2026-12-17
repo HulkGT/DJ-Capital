@@ -2697,7 +2697,7 @@ function fq(){const T=todayISO();return ui.fq||(T.slice(0,4)+'-Q'+(Math.floor((+
 function qRange(q){const y=q.slice(0,4);if(q.slice(5)==='J')return [y+'-01-01',y+'-12-31'];const n=+q.slice(6),m0=(n-1)*3+1;return [y+'-'+pad(m0)+'-01',y+'-'+pad(m0+2)+'-31']}
 function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==='J',n=YR?0:+q.slice(6),PL=YR?'im Jahr '+y:'Q'+n;
   const FA=S.accounts.filter(a=>accArea(a)==='firma'),ids=new Set(FA.map(a=>a.id));
-  const L=S.txs.filter(t=>ids.has(t.accountId)&&t.date>=d0&&t.date<=d1&&t.type!=='ignore'&&t.type!=='loan');
+  const L=S.txs.filter(t=>(ids.has(t.accountId)||t.biz)&&t.date>=d0&&t.date<=d1&&t.type!=='ignore'&&t.type!=='loan');
   const isUms=t=>t.amount>0&&(t.type==='open'?isFirmaInc(t):t.type==='income'&&t.category==='Firma');
   const inc=L.filter(isUms).reduce((s,t)=>s+t.amount,0),other=L.filter(t=>t.amount>0&&!isUms(t)).reduce((s,t)=>s+t.amount,0),out=-L.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0),DUP=txDupPairs();
   const qs='<div class="mbar"><button class="ic" data-act="fqStep" data-v="-4" aria-label="Vorjahr">‹</button><strong>'+y+'</strong><button class="ic" data-act="fqStep" data-v="4" aria-label="Nächstes Jahr">›</button></div>'
@@ -2708,7 +2708,7 @@ function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==
   const outInv=L.filter(isUms).sort((a,b)=>b.date.localeCompare(a.date)).map(t=>{const N=invNumbers((t.purpose||'')+' '+(t.name||''));return '<div class="erow"><span><b>'+(N.length?'RN '+esc(N.join(', ')):'Zahlungseingang')+'</b><small>bezahlt am '+dfmt(t.date)+(N.length?'':' · ohne Rechnungsnummer')+'</small></span><span class="num pos">'+eur(t.amount)+'</span></div>'}).join('');
   /* Eingangsrechnungen: Gmail-Rechnungen der Firma + Zahlungen vom Firmenkonto */
   const B=bills().filter(b=>billArea(b)==='firma'&&((b.recv||b.due||'').slice(0,10)>=d0)&&((b.recv||b.due||'').slice(0,10)<=d1)).sort((a,b)=>(b.recv||'').localeCompare(a.recv||''));
-  const pay=L.filter(t=>t.amount<0).sort((a,b)=>b.date.localeCompare(a.date));
+  const pay=L.filter(t=>t.amount<0&&!t.biz).sort((a,b)=>b.date.localeCompare(a.date));
   const inBox=(B.length?'<h4 class="mgh">Aus Gmail</h4><div class="elist kvs">'+B.map(b=>'<div class="erow"><span><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(b.status==='paid'?'bezahlt':b.status==='open'?'offen':'erledigt')+' · eingegangen '+dfmt((b.recv||'').slice(0,10))+' · in Drive unter Q'+(Math.floor((+(b.recv||d0).slice(5,7)-1)/3)+1)+' › '+MONTHS[+(b.recv||d0).slice(5,7)-1]+'</small></span><span class="num">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>').join('')+'</div>':'')
     +(pay.length?'<h4 class="mgh">Bezahlt vom Firmenkonto</h4><div class="elist kvs">'+pay.map(t=>'<div class="erow"><span><b>'+esc(t.name||t.category||'Ausgabe')+'</b><small>'+dfmt(t.date)+(t.category?' · '+esc(t.category):'')+'</small></span><span class="num neg">'+eur(t.amount)+'</span></div>').join('')+'</div>':'');
   return '<div class="h2row"><h2>Firma</h2></div>'+qs
@@ -2820,7 +2820,7 @@ function addDays(d,n){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate
 /* Firma: Listen hinter Einnahmen / Ausgaben / Ergebnis */
 function firmaData(){const q=fq(),[d0,d1]=qRange(q),YR=q.slice(5)==='J',PL=YR?q.slice(0,4):'Q'+q.slice(6)+' '+q.slice(0,4);
   const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id));
-  const L=S.txs.filter(t=>ids.has(t.accountId)&&t.date>=d0&&t.date<=d1&&t.type!=='ignore'&&t.type!=='loan');
+  const L=S.txs.filter(t=>(ids.has(t.accountId)||t.biz)&&t.date>=d0&&t.date<=d1&&t.type!=='ignore'&&t.type!=='loan');
   const isUms=t=>t.amount>0&&(t.type==='open'?isFirmaInc(t):t.type==='income'&&t.category==='Firma');
   return {L,PL,ums:L.filter(isUms),other:L.filter(t=>t.amount>0&&!isUms(t)),out:L.filter(t=>t.amount<0)}}
 const _sum=a=>a.reduce((s,t)=>s+t.amount,0);
@@ -2908,7 +2908,7 @@ function taxKind(t){const h=nrm((t.name||'')+' '+(t.purpose||''));
 function taxYearOf(t){const m=String((t.purpose||'')+' '+(t.name||'')).match(/\b(20[2-3]\d)\b/);return m?+m[1]:+t.date.slice(0,4)}
 function firmaTax(y){const T=todayISO(),cy=+T.slice(0,4);
   const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id));
-  const L=S.txs.filter(t=>ids.has(t.accountId)&&t.date.startsWith(String(y))&&t.type!=='ignore'&&t.type!=='loan');
+  const L=S.txs.filter(t=>(ids.has(t.accountId)||t.biz)&&t.date.startsWith(String(y))&&t.type!=='ignore'&&t.type!=='loan');
   const isUms=t=>t.amount>0&&(t.type==='open'?isFirmaInc(t):t.type==='income'&&t.category==='Firma');
   const inc=L.filter(isUms).reduce((s,t)=>s+t.amount,0),out=L.filter(t=>t.amount<0);
   const addBack=out.filter(t=>{const k=taxKind(t);return k==='est'||k==='gew'});const addSum=-addBack.reduce((s,t)=>s+t.amount,0);
@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.45.1';
+const APP_VER='1.46.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3545,7 +3545,7 @@ function areaChart(k){const A=areaAccs(k);if(!A.length)return '';const Yr=todayI
   const total=A.reduce((s,a)=>s+((accValue(a)||{}).value||0),0),base=A.some(a=>(a.history||[]).length)?A.reduce((s,a)=>s+accValueAtB(a,ye),0):null;
   return yearChart(ser,total,{ser,base})||''}
 function areaMonth(k){ui.am=ui.am||{};const off=ui.am[k]==null?-1:ui.am[k];const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+off);const m=d.toISOString().slice(0,7);
-  const ids=new Set(areaAccs(k).map(a=>a.id)),L=S.txs.filter(t=>ids.has(t.accountId)&&t.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date));
+  const ids=new Set(areaAccs(k).map(a=>a.id)),L=S.txs.filter(t=>(ids.has(t.accountId)||(k==='firma'&&t.biz))&&t.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date));
   const I=L.filter(t=>t.amount>0),O=L.filter(t=>t.amount<0),si=I.reduce((s,t)=>s+t.amount,0),so=O.reduce((s,t)=>s+t.amount,0);
   const sub=t=>{const u=t.unitId&&unitOf(t.unitId);return [u?unitLabel(u):'',t.category||'',dfmt(t.date)].filter(Boolean).join(' · ')};
   const row=t=>'<button class="erow ebtn amtx" data-act="tx" data-id="'+t.id+'"><span><b>'+esc(t.name||'Buchung')+'</b><small>'+esc(sub(t))+'</small></span><span class="num '+(t.amount<0?'neg':'pos')+'">'+(t.amount<0?'−':'+')+eur(Math.abs(t.amount))+'</span></button>';
@@ -3738,3 +3738,51 @@ function hrTips(X,B,N,s,tips){const r=B,y=X.y;
 function hrOwnToggle(){const c=$('#f-hrc'),o=$('#f-hrown');if(c&&o)o.style.display=c.value==='own'?'':'none'}
 document.addEventListener('change',e=>{if(e.target.id==='f-hrc')return hrOwnToggle();if(e.target.id!=='f-tland')return;const hr=e.target.value==='hr';$('#f-hrbox').hidden=!hr;document.querySelectorAll('#modal .deonly').forEach(x=>x.style.display=hr?'none':'')});
 function taxSetExtra(T,n){const l=$('#f-tland');if(!l)return;T.land=l.value;T.hrForm=$('#f-hrf').value;T.hrCity=$('#f-hrc').value;T.hrLo=n($('#f-hrlo').value)||'';T.hrHi=n($('#f-hrhi').value)||'';T.hrKids=Math.min(5,n($('#f-hrk').value));T.hrDep=n($('#f-hrd').value);}
+
+/* 1.46.0: Belege-Ordner vom PC – die geplante Aufgabe schreibt Downloads/DJ-Capital-Belege/belege.json (privat oder bar bezahlte Firmenausgaben, Fahrtkosten).
+   Die App liest die Datei am PC über die File System Access API und übernimmt neue Einträge als Firmenausgaben (biz:1, ohne Konto). */
+const BL_FILE='belege.json',blOK=()=>typeof window.showDirectoryPicker==='function';
+function blDB(){return new Promise((res,rej)=>{const r=indexedDB.open('djc-fs',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function blGetH(){try{const db=await blDB();return await new Promise(r=>{const q=db.transaction('h').objectStore('h').get('belege');q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
+async function blSetH(h){const db=await blDB();await new Promise(r=>{const t=db.transaction('h','readwrite');t.objectStore('h').put(h,'belege');t.oncomplete=r;t.onerror=r})}
+function blImport(j){let n=0;for(const it of (j&&j.items)||[]){const g=Math.abs(+it.gross||0);if(!it.key||!/^\d{4}-\d{2}-\d{2}$/.test(it.date||'')||!g)continue;const id='bl-'+String(it.key).replace(/[^\w-]/g,'').slice(0,40);
+    const ex=S.txs.find(t=>t.id===id);if(ex)continue;
+    S.txs.push({id,date:it.date,amount:-g,name:String(it.vendor||'Beleg').slice(0,80),purpose:String((it.file||'')+(it.note?' · '+it.note:'')).slice(0,200),accountId:'',type:'expense',category:it.kind==='fahrt'?'Fahrtkosten':'Firma',src:'beleg',biz:1,chk:it.unsure?1:0,vat:Math.abs(+it.vat||0),paidBy:it.paid||''});n++}
+  return n}
+async function blRead(h,quiet){ui.blBusy=true;try{const fh=await h.getFileHandle(BL_FILE),f=await fh.getFile(),j=JSON.parse(await f.text());const n=blImport(j);
+    S.settings.blLast={at:Date.now(),upd:j.updated||'',n:((j&&j.items)||[]).length};save();ui.blMsg='';if(n)toast(n+' neue Firmenausgaben aus dem Belege-Ordner übernommen.');else if(!quiet)toast('Belege eingelesen, nichts Neues.')}
+  catch(e){ui.blMsg=e&&e.name==='NotFoundError'?'Im Ordner liegt noch keine belege.json. Sie entsteht beim ersten Abgleich am 15. oder 30.':'Einlesen hat nicht geklappt: '+((e&&e.message)||'Fehler')}
+  finally{ui.blBusy=false;render()}}
+async function blCheck(auto){if(!blOK())return;const h=await blGetH();ui.blH=!!h;if(!h)return;let p='prompt';try{p=await h.queryPermission({mode:'read'});if(p!=='granted'&&!auto)p=await h.requestPermission({mode:'read'})}catch(e){}
+  ui.blPerm=p;if(p==='granted')await blRead(h,auto);else render()}
+function blCard(d0,d1){const T=S.txs.filter(t=>t.biz&&t.type!=='ignore'&&t.date>=d0&&t.date<=d1).sort((a,b)=>b.date.localeCompare(a.date)),last=S.settings.blLast;
+  let st;if(!blOK())st='<p class="hint">Belege aus deinem Ordner Firma werden am PC eingelesen und kommen per Sync aufs Handy.'+(last?' Zuletzt am '+dfmt(new Date(last.at).toISOString().slice(0,10))+'.':'')+'</p>';
+  else if(!ui.blH)st='<p class="hint">Einmal am PC einrichten: Ordner <b>Downloads › DJ-Capital-Belege</b> wählen. Fragt der Browser, „Bei jedem Besuch erlauben“ antippen. Danach liest die App neue Belege beim Öffnen selbst ein.</p><button class="primary small" data-act="blPick">Belege-Ordner verbinden</button>';
+  else if(ui.blPerm!=='granted')st='<p class="hint">Der Browser möchte einmal bestätigt haben, dass die App den Belege-Ordner lesen darf.</p><button class="primary small" data-act="blGo">Belege einlesen</button>';
+  else st='<p class="hint">'+(ui.blBusy?'Lese Belege …':last?'Zuletzt eingelesen am '+dfmt(new Date(last.at).toISOString().slice(0,10))+(last.upd?', Abgleich vom '+dfmt(String(last.upd).slice(0,10)):'')+'.':'Verbunden.')+'</p><button class="small" data-act="blGo">Jetzt einlesen</button> <button class="small link" data-act="blPick">Anderen Ordner wählen</button>';
+  if(ui.blMsg)st+='<p class="hint" style="color:var(--warn)">'+esc(ui.blMsg)+'</p>';
+  const sum=-T.reduce((s,t)=>s+t.amount,0),ch=T.filter(t=>t.chk).length;
+  return '<section class="card blcard"><div class="h2row"><h3>Privat bezahlte Firmenausgaben</h3>'+(T.length?'<b class="num neg">−'+eur(Math.round(sum))+'</b>':'')+'</div>'
+   +'<p class="hint">Belege aus dem Ordner Firma, die nicht vom Firmenkonto bezahlt wurden, und Fahrtkosten. Sie zählen bei Ausgaben und Steuer mit. Falsch? Antippen und ausblenden.</p>'
+   +(ch?'<div class="tip"><b>'+ch+' '+(ch===1?'Beleg':'Belege')+' bitte prüfen</b> Der Betrag war nicht sicher lesbar. Antippen und mit dem Beleg vergleichen.</div>':'')
+   +(T.length?'<div class="elist kvs">'+T.map(t=>'<button class="erow ebtn" data-act="blTx" data-id="'+t.id+'"><span><b>'+esc(t.name)+(t.chk?' <span class="badge warn">prüfen</span>':'')+'</b><small>'+dfmt(t.date)+' · '+esc(t.category||'')+(t.paidBy?' · '+esc(t.paidBy):'')+'</small></span><span class="num neg">−'+eur(Math.abs(t.amount))+'</span></button>').join('')+'</div>':'')
+   +st+'</section>'}
+{const _vf=vFirma;vFirma=function(){const h=_vf.apply(this,arguments),q=fq(),[d0,d1]=qRange(q);const m='<section class="group"><h3 class="gt">Firmenkonto</h3>';
+  if(blOK()&&(!ui.blT||Date.now()-ui.blT>6e5)){ui.blT=Date.now();setTimeout(()=>blCheck(true),50)}
+  const i=h.indexOf(m);if(i<0)return h+blCard(d0,d1);const j=h.indexOf('</section>',i)+10;return h.slice(0,j)+blCard(d0,d1)+h.slice(j)}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act="blPick"],[data-act="blGo"]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.act==='blPick'){try{const h=await window.showDirectoryPicker({id:'djc-belege',mode:'read',startIn:'downloads'});await blSetH(h);ui.blH=true;ui.blPerm='granted';await blRead(h)}catch(err){if(err&&err.name!=='AbortError'){ui.blMsg='Ordner konnte nicht verbunden werden.';render()}}}
+  else blCheck(false)},true);
+setTimeout(()=>blCheck(true),4000);
+
+function blTxDlg(id){const t=S.txs.find(x=>x.id===id);if(!t)return;
+  modal('<div class="mhead"><div><h3>'+esc(t.name)+'</h3><small>'+esc(t.category||'')+(t.paidBy?' · '+esc(t.paidBy):'')+'</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div>'
+   +(t.purpose?'<p class="note">'+esc(t.purpose)+'</p>':'')+(t.chk?'<div class="tip">Der Betrag war im Beleg nicht sicher lesbar. Bitte kurz mit dem Beleg vergleichen.</div>':'')
+   +'<div class="row2"><label>Datum<input id="bl-d" type="date" value="'+t.date+'"></label><label>Betrag brutto €<input id="bl-a" inputmode="decimal" value="'+String(Math.abs(t.amount)).replace('.',',')+'"></label></div>'
+   +(t.vat?'<p class="hint">Davon MwSt. laut Beleg: '+eur(t.vat)+'</p>':'')
+   +'<div class="mact"><button data-act="blHide" data-id="'+t.id+'">Keine Firmenausgabe, ausblenden</button><button class="primary" data-act="blOkSave" data-id="'+t.id+'">Stimmt so</button></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="blTx"],[data-act="blHide"],[data-act="blOkSave"]');if(!b)return;e.preventDefault();e.stopPropagation();const t=S.txs.find(x=>x.id===b.dataset.id);if(!t)return;
+  if(b.dataset.act==='blTx')return blTxDlg(t.id);
+  if(b.dataset.act==='blHide'){t.type='ignore';t.chk=0}
+  else{const a=Math.abs(+String($('#bl-a').value).replace(/\./g,'').replace(',','.'));const d=$('#bl-d').value;if(a)t.amount=-a;if(/^\d{4}-\d{2}-\d{2}$/.test(d))t.date=d;t.chk=0}
+  save();closeModal();render()},true);
