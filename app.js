@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.44.1';
+const APP_VER='1.45.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3583,7 +3583,7 @@ function taxSetDlg(){const T=taxSet(),X=firmaTax(+todayISO().slice(0,4));
    +'<div class="mact"><button data-act="close">Abbrechen</button><button class="primary" data-act="taxSetSave">Speichern</button></div>')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="taxSet"],[data-act="taxSetSave"]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.act==='taxSet'){taxSetDlg();return}
-  const T=taxSet(),n=v=>+String(v||'').replace(/\./g,'').replace(',','.')||0;T.joint=$('#f-tj').value==='1';T.partner=n($('#f-tp').value);T.kvMode=$('#f-tkm').value;T.kv=n($('#f-tkv').value);T.kgOff=!$('#f-tkg').checked;closeModal();save();render();toast('Steuer-Angaben gespeichert.')},true);
+  const T=taxSet(),n=v=>+String(v||'').replace(/\./g,'').replace(',','.')||0;T.joint=$('#f-tj').value==='1';T.partner=n($('#f-tp').value);T.kvMode=$('#f-tkm').value;T.kv=n($('#f-tkv').value);T.kgOff=!$('#f-tkg').checked;if(typeof taxSetExtra==='function')taxSetExtra(T,n);closeModal();save();render();toast('Steuer-Angaben gespeichert.')},true);
 
 /* 1.42.0: Design wählen – Dunkel (Standard) oder Lila */
 function applyTheme(){try{const t=(S&&S.settings&&S.settings.theme)||localStorage.getItem('djc-theme')||'dark';document.documentElement.classList.toggle('dark',t!=='lila');localStorage.setItem('djc-theme',t);const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t!=='lila'?'#0a0c11':'#1b2a55')}catch(e){}}
@@ -3628,34 +3628,113 @@ function taxSimDlg(){const y=+todayISO().slice(0,4),X=firmaTax(y);ui.tsim=ui.tsi
    +'<label>Ausgaben, die du noch dieses Jahr bezahlen würdest<input id="ts-m" inputmode="decimal" value="'+(s.minus||'')+'" placeholder="0"></label>'
    +'<div id="ts-g" class="tsg"></div>'+'<label>Deine Schätzung für '+(y+1)+': Gewinn im ganzen Jahr<small class="hint" style="display:block;margin:2px 0 4px">Nur für den Vergleich Dezember oder Januar. Ändert sich nicht mit dem Regler, weil es um nächstes Jahr geht. Vorausgefüllt mit deinem Gewinn '+y+' ohne Extras.</small><input id="ts-n" inputmode="decimal" value="'+s.next+'"></label>'
    +'<div id="ts-out"></div>'
-   +'<p class="hint">Nur eine Orientierung, keine Steuerberatung. Gerechnet mit deinen Steuer-Angaben ('+(X.J?'zusammen veranlagt':'einzeln veranlagt')+') und dem Tarif 2026, auch für '+(y+1)+'. Gespeichert wird hier nichts. Bei größeren Beträgen kurz den Steuerberater fragen.</p>'
+   +'<p class="hint">Nur eine Orientierung, keine Steuerberatung. Gerechnet mit deinen Steuer-Angaben ('+(X.land==='hr'?'Kroatien, '+HR_FORM[X.form]+', '+X.cityL:(X.J?'zusammen veranlagt':'einzeln veranlagt'))+') und den Regeln '+y+(X.land==='hr'?', für '+(y+1)+' mit den schon beschlossenen Änderungen':', auch für '+(y+1))+'. Gespeichert wird hier nichts. Bei größeren Beträgen kurz den Steuerberater fragen.</p>'
    +'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>');
   taxSimOut()}
 function taxSimOut(){const o=$('#ts-out');if(!o)return;const y=+todayISO().slice(0,4),X=firmaTax(y),s=ui.tsim,n=v=>Math.max(0,+String(v||'').replace(/\./g,'').replace(',','.')||0);
   s.plus=n($('#ts-p').value);s.minus=n($('#ts-m').value);s.next=n($('#ts-n').value);
-  const C=G=>taxCalcG(G,X),B=C(X.G),d=s.plus-s.minus,N=C(X.G+d),dT=N.tax-B.tax,keep=d-dT;
-  const gr=G=>(C(G+100).tax-C(G).tax)/100,p=v=>Math.round(v*100)+' %',R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
-  const Z=TZ_Z(X.J?2:1),zN=tzPos(N.zvE,X.J).zi,nx=Z[zN].to;
+  const HR=X.land==='hr',C=(G,inc,yr)=>HR?X.C(G,inc,yr||y):taxCalcG(G,X),I0=X.incP||0;
+  const B=C(X.G,I0),d=s.plus-s.minus,N=C(X.G+d,I0+s.plus),dT=N.tax-B.tax,keep=d-dT;
   const g=$('#ts-g');if(g)g.innerHTML='<span>Dein Gewinn '+y+' mit deinen Zahlen</span><b class="num">'+eur(Math.round(X.G))+(d?' → '+eur(Math.round(X.G+d)):'')+'</b>';
-  let h='<h4 class="mgh">Deine Stufe</h4>'+tzBar(B.zvE,X.J,N.zvE)
-   +'<p class="hint">Strich = heute ('+eur(Math.round(B.zvE))+'), gestrichelt = mit deinen Zahlen ('+eur(Math.round(N.zvE))+').'+(nx!==Infinity?' Danach noch <b class="num">'+eur(Math.round(nx-N.zvE+1))+'</b> bis zur nächsten Stufe.':'')+'</p>'
-   +'<div class="elist kvs">'
-   +R('Steuersatz auf den nächsten Euro',p(gr(X.G))+' → '+p(gr(X.G+d)),'Einkommensteuer, Gewerbesteuer und Soli zusammen')
-   +R('Steuer zusätzlich',(dT>=0?'+':'−')+eur(Math.abs(Math.round(dT))),dT>=0?'auf deine zusätzlichen Einnahmen':'gespart durch die Ausgaben',dT>0?'neg':'pos')
-   +(d>0?R('Davon bleibt dir',eur(Math.round(keep)),'von 1.000 € bleiben etwa '+eur(Math.round(keep/d*1000)),'pos'):'')
+  const gr=(G,I)=>(C(G+100,I+100).tax-C(G,I).tax)/100,p=v=>Math.round(v*100)+' %',R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
+  let h='<h4 class="mgh">Deine Stufe</h4>';
+  if(HR)h+=hrBar(X,B,N);
+  else{const Z=TZ_Z(X.J?2:1),zN=tzPos(N.zvE,X.J).zi,nx=Z[zN].to;h+=tzBar(B.zvE,X.J,N.zvE)
+   +'<p class="hint">Strich = heute ('+eur(Math.round(B.zvE))+'), gestrichelt = mit deinen Zahlen ('+eur(Math.round(N.zvE))+').'+(nx!==Infinity?' Danach noch <b class="num">'+eur(Math.round(nx-N.zvE+1))+'</b> bis zur nächsten Stufe.':'')+'</p>'}
+  h+='<div class="elist kvs">'
+   +(HR&&X.form==='pausal'?'':R('Abgaben auf den nächsten Euro',p(gr(X.G,I0))+' → '+p(gr(X.G+d,I0+s.plus)),HR?(X.form==='obrt'?'Porez na dohodak und Doprinosi zusammen':'Porez na dobit und 12 % auf die Ausschüttung'):'Einkommensteuer, Gewerbesteuer und Soli zusammen'))
+   +R(HR?'Abgaben zusätzlich':'Steuer zusätzlich',(dT>=0?'+':'−')+eur(Math.abs(Math.round(dT))),dT>=0?'auf deine zusätzlichen Einnahmen':'gespart durch die Ausgaben',dT>0?'neg':'pos')
+   +(d>0?R('Davon bleibt dir',eur(Math.round(keep)),'von 1.000 € bleiben etwa '+eur(Math.round(keep/d*1000)),keep>=0?'pos':'neg'):'')
    +(dT>0?R('Dafür zurücklegen',eur(Math.ceil(dT/50)*50),'aufs Steuer-Sparkonto, wenn das Geld kommt','warn'):'')
    +'</div><h4 class="mgh">Empfehlung</h4>';
   const tips=[];
-  if(s.plus>0){const now=C(X.G+s.plus).tax-C(X.G).tax,jan=C(s.next+s.plus).tax-C(s.next).tax,diff=Math.round(now-jan);
-    if(diff>=100)tips.push(['good','Lieber im Januar kassieren','Wenn die '+eur(s.plus)+' erst ab 1.1. auf dem Konto eingehen, zählen sie für '+(y+1)+'. Das spart etwa <b>'+eur(diff)+'</b> Steuer, weil du nächstes Jahr weniger erwartest. Es zählt, wann das Geld eingeht, nicht das Rechnungsdatum.']);
-    else if(diff<=-100)tips.push(['warn','Lieber noch dieses Jahr kassieren','Nächstes Jahr erwartest du mehr Gewinn. Gehen die '+eur(s.plus)+' noch bis 31.12. ein, sparst du etwa <b>'+eur(-diff)+'</b> gegenüber Januar.']);
+  if(s.plus>0){const now=C(X.G+s.plus,I0+s.plus).tax-B.tax,jan=C(s.next+s.plus,s.next+s.plus,y+1).tax-C(s.next,s.next,y+1).tax,diff=Math.round(now-jan);
+    if(diff>=100)tips.push(['good','Lieber im Januar kassieren','Wenn die '+eur(s.plus)+' erst ab 1.1. auf dem Konto eingehen, zählen sie für '+(y+1)+'. Das spart etwa <b>'+eur(diff)+'</b>'+(HR?' Abgaben':' Steuer')+'. Es zählt, wann das Geld eingeht, nicht das Rechnungsdatum.']);
+    else if(diff<=-100)tips.push(['warn','Lieber noch dieses Jahr kassieren','Gehen die '+eur(s.plus)+' noch bis 31.12. ein, sparst du etwa <b>'+eur(-diff)+'</b> gegenüber Januar.'+(HR&&y===2026?' In Kroatien steigen die Paušal-Stufen über 40.000 € ab 2027 deutlich.':'')]);
     else tips.push(['','Zeitpunkt egal','Ob das Geld im Dezember oder Januar kommt, macht kaum einen Unterschied (unter 100 €). Nimm es, wann es passt.'])}
-  if(s.minus>0){const sv=Math.round(C(X.G+s.plus).tax-C(X.G+s.plus-s.minus).tax);tips.push(['good','Ausgabe vorziehen',eur(s.minus)+' noch dieses Jahr bezahlt senken die Steuer um etwa <b>'+eur(sv)+'</b>. Lohnt sich aber nur für Dinge, die du sowieso brauchst. Bis 800 € netto pro Stück sofort voll absetzbar, Computer und Software auch darüber. Andere teurere Dinge werden über mehrere Jahre verteilt.'])}
-  if(N.est>N.sf&&N.est<N.sf*1.86)tips.push(['warn','Soli-Zone','Deine Einkommensteuer liegt knapp über der Soli-Freigrenze. Hier steigt der Soli schnell an, bis zu 11,9 % jedes weiteren Steuer-Euros. Ausgaben vorziehen wirkt hier besonders gut.']);
-  if(X.G+d>24500&&X.G+d<40000)tips.push(['','Gewerbesteuer','Ab 24.500 € Gewinn fällt Gewerbesteuer an (Frankfurt 460 %). Den größten Teil bekommst du bei der Einkommensteuer angerechnet, '+(N.gew-N.cred>0?'übrig bleiben etwa '+eur(N.gew-N.cred)+'.':'bei dir bleibt dabei kaum etwas übrig.')]);
-  tips.push(['','Mehr Umsatz lohnt sich immer','Bei der Einkommensteuer gibt es keine Grenze, ab der du mit mehr Umsatz weniger übrig hast. Höher besteuert wird nur der Teil über einer Stufe. Also keinen Auftrag wegen der Stufe ablehnen.']);
+  if(s.minus>0&&!(HR&&X.form==='pausal')){const sv=Math.round(C(X.G+s.plus,I0+s.plus).tax-C(X.G+s.plus-s.minus,I0+s.plus).tax);tips.push(['good','Ausgabe vorziehen',eur(s.minus)+' noch dieses Jahr bezahlt senken die Abgaben um etwa <b>'+eur(sv)+'</b>. Lohnt sich aber nur für Dinge, die du sowieso brauchst.'+(HR?'':' Bis 800 € netto pro Stück sofort voll absetzbar, Computer und Software auch darüber. Andere teurere Dinge werden über mehrere Jahre verteilt.')])}
+  if(HR)hrTips(X,B,N,s,tips);
+  else{if(N.est>N.sf&&N.est<N.sf*1.86)tips.push(['warn','Soli-Zone','Deine Einkommensteuer liegt knapp über der Soli-Freigrenze. Hier steigt der Soli schnell an, bis zu 11,9 % jedes weiteren Steuer-Euros. Ausgaben vorziehen wirkt hier besonders gut.']);
+    if(X.G+d>24500&&X.G+d<40000)tips.push(['','Gewerbesteuer','Ab 24.500 € Gewinn fällt Gewerbesteuer an (Frankfurt 460 %). Den größten Teil bekommst du bei der Einkommensteuer angerechnet, '+(N.gew-N.cred>0?'übrig bleiben etwa '+eur(N.gew-N.cred)+'.':'bei dir bleibt dabei kaum etwas übrig.')]);
+    tips.push(['','Mehr Umsatz lohnt sich immer','Bei der Einkommensteuer gibt es keine Grenze, ab der du mit mehr Umsatz weniger übrig hast. Höher besteuert wird nur der Teil über einer Stufe. Also keinen Auftrag wegen der Stufe ablehnen.'])}
   h+=tips.map(t=>'<div class="tstip '+t[0]+'"><b>'+t[1]+'</b><p>'+t[2]+'</p></div>').join('');
   o.innerHTML=h}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="taxSim"]');if(!b||e.target.closest('[data-act="taxSet"]'))return;e.preventDefault();e.stopPropagation();taxSimDlg()},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-act="taxSim"]')){e.preventDefault();taxSimDlg()}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.id||!/^ts-/.test(t.id))return;if(t.id==='ts-pr')$('#ts-p').value=t.value;else if(t.id==='ts-p')$('#ts-pr').value=Math.min(50000,+String(t.value).replace(/\./g,'').replace(',','.')||0);taxSimOut()});
+
+/* 1.45.0: Steuerland Kroatien (Test) – Paušalni obrt, Obrt mit Büchern, d.o.o.
+   Quellen: Zakon o porezu na dohodak (osobni odbitak 600 €/Monat, Grenze 60.000 €), Porezna uprava (Paušal-Tabelle, Doprinosi 2026),
+   NN 150/2025 (Osnovice 2026: Ø-Lohn 1.993 €, Obrt 0,65), NN 148/2025 (Pula 22 %/32 % ab 2026), NN 142/2026 (Paušal ab 2027), Porez na dobit 10 %/18 %, Dividende 12 %. */
+const HR_FORM={pausal:'Paušalni obrt',obrt:'Obrt mit Büchern',doo:'d.o.o.'};
+const HR_CITY={pula:{l:'Pula',lo:.22,hi:.32},std:{l:'Ohne eigene Odluka (Standard)',lo:.20,hi:.30}};
+const HR_PAUS=yr=>[[11300,1695],[15300,2295],[19900,2985],[30600,4590],[40000,6000],[50000,yr>=2027?15000:7500],[60000,yr>=2027?27000:9000]];
+const HR_PAUS_DOP=3491.76,HR_AVG=1993,HR_KID=[.5,.7,1,1.4,1.9];
+function hrRates(T){if(T.hrCity==='own')return {l:'eigene Sätze',lo:(+T.hrLo||20)/100,hi:(+T.hrHi||30)/100};return HR_CITY[T.hrCity||'pula']}
+function hrOdb(T){const k=Math.min(5,+T.hrKids||0);let c=1+.5*(+T.hrDep||0);for(let i=0;i<k;i++)c+=HR_KID[i];return 600*12*c}
+function hrCalc(G,inc,yr,T){const form=T.hrForm||'obrt',R=hrRates(T);G=Math.max(0,G);inc=Math.max(0,inc);
+  if(form==='pausal'){const P=HR_PAUS(yr);let bi=P.findIndex(r=>inc<=r[0]);const over=bi<0;if(over)bi=P.length-1;const base=P[bi][1],por=Math.round(base*.12);
+    return {form,G,inc,bi,over,base,por,dop:HR_PAUS_DOP,tax:por+HR_PAUS_DOP,x:inc}}
+  if(form==='doo'){const r=inc>1e6?.18:.10,dob=Math.round(G*r),div=Math.round((G-dob)*.12);return {form,G,inc,r,dob,div,por:dob,dop:0,tax:dob+div,x:inc}}
+  const minB=.65*HR_AVG*12,maxB=6*HR_AVG*12,cb=Math.max(minB,G),mio=Math.round(.20*Math.min(cb,maxB)),zo=Math.round(.165*cb),dop=mio+zo,odb=hrOdb(T);
+  const base=Math.max(0,G-dop-odb),por=Math.round(R.lo*Math.min(base,60000)+R.hi*Math.max(0,base-60000));
+  return {form,G,inc,mio,zo,dop,odb,base,por,tax:por+dop,x:G-dop,minB}}
+{const _ft=firmaTax;firmaTax=function(y){const X=_ft(y);const T=taxSet();if(T.land!=='hr')return X;
+  const incP=X.f?X.inc/X.f:0,C=(G,inc,yr)=>hrCalc(G,inc,yr,T),r=C(X.G,incP,y),R=hrRates(T);
+  const paidL=S.txs.filter(t=>t.amount<0&&t.type!=='ignore'&&t.date.startsWith(String(y))&&/porezna|porez na|doprinos|hzzo|hzmo|mirovinsk|zdravstven/i.test((t.name||'')+' '+(t.purpose||'')));
+  const paid=-paidL.reduce((s,t)=>s+t.amount,0);
+  return Object.assign({},X,{land:'hr',form:r.form,cityL:R.l+' '+Math.round(R.lo*100)+' %/'+Math.round(R.hi*100)+' %',R,C,incP,hr:r,J:false,zvE:r.x,tax:r.tax,paid,paidL,rest:r.tax-paid,net:X.G-r.tax,fa:[]})}}
+function gBar(Z,x,x2){const pos=v=>{let p=0,from=0;for(let i=0;i<Z.length;i++){const z=Z[i];if(v<=z.to)return {p:p+(z.to===Infinity?z.w*.3:z.w*Math.max(0,(v-from))/(z.to-from)),i};p+=z.w;from=z.to}return {p:97,i:Z.length-1}};
+  const a=pos(Math.max(0,x)),b=x2!=null?pos(Math.max(0,x2)):null,cols=Z.map(z=>z.c);
+  return '<div class="tzbar">'+Z.map((z,i)=>'<span style="flex:'+z.w+';background:'+cols[i]+(i===a.i||(b&&i===b.i)?'':';opacity:.38')+'"></span>').join('')
+   +'<i class="tzmk" style="left:'+a.p.toFixed(1)+'%"></i>'+(b&&Math.abs(b.p-a.p)>.2?'<i class="tzmk tzsim" style="left:'+b.p.toFixed(1)+'%"></i>':'')+'</div>'
+   +'<div class="tzlab">'+Z.map((z,i)=>'<span style="flex:'+z.w+'"'+(i===(b||a).i?' class="on"':'')+'>'+z.l+'</span>').join('')+'</div>'}
+function hrZones(X,yr){const r=X.hr,T=taxSet(),R=hrRates(T),g='var(--good)',w='var(--warn)',bd='var(--bad)';
+  if(r.form==='pausal'){const P=HR_PAUS(yr||X.y),cs=['#3ddc97','#62d58a','#8fce7b','#b9c86c','#ffb02e','#ff8a3d','#ff6a4d'];
+    return P.map((p,i)=>({to:p[0],w:10,l:Math.round(p[0]/1000*10)/10+'k',c:cs[i],n:'Stufe '+(i+1)})).concat([{to:Infinity,w:8,l:'PDV',c:'#c0306a',n:'über 60.000 €'}])}
+  if(r.form==='doo')return [{to:1e6,w:80,l:'10 %',c:g,n:'10 %'},{to:Infinity,w:20,l:'18 %',c:bd,n:'18 %'}];
+  const o=hrOdb(T);return [{to:o,w:18,l:'0 %',c:g,n:'Freibetrag'},{to:o+60000,w:62,l:Math.round(R.lo*100)+' %',c:w,n:'niža stopa'},{to:Infinity,w:20,l:Math.round(R.hi*100)+' %',c:bd,n:'viša stopa'}]}
+function hrBar(X,B,N){const Z=hrZones(X),r=X.hr;let h=gBar(Z,B.x,N.x);
+  const nx=Z.find(z=>N.x<=z.to);const lab=r.form==='obrt'?'Dohodak nach Doprinosi':'Einnahmen im Jahr';
+  h+='<p class="hint">'+lab+': Strich = heute ('+eur(Math.round(B.x))+'), gestrichelt = mit deinen Zahlen ('+eur(Math.round(N.x))+').'+(nx&&nx.to!==Infinity?' Noch <b class="num">'+eur(Math.round(nx.to-N.x+1))+'</b> bis zur nächsten Stufe.':'')+'</p>';return h}
+function hrTips(X,B,N,s,tips){const r=B,y=X.y;
+  if(r.form==='pausal'){const P=HR_PAUS(y);
+    if(N.over)tips.push(['warn','Über 60.000 €: kein Paušal mehr','Mit über 60.000 € Einnahmen endet der Paušal. Du musst dann ins PDV-System (25 % Umsatzsteuer) und Bücher führen. Wenn möglich unter 60.000 € bleiben oder den Rest erst im Januar kassieren.']);
+    else if(N.bi>B.bi){tips.push(['warn','Nächste Paušal-Stufe','Mit dem Mehrumsatz rutschst du von Stufe '+(B.bi+1)+' in Stufe '+(N.bi+1)+'. Die Steuer steigt dadurch auf einen Schlag um <b>'+eur(N.por-B.por)+'</b>, egal ob du die Grenze um 1 € oder 5.000 € überschreitest. Hier kann es sich lohnen, knapp drunter zu bleiben oder den Rest im Januar zu kassieren.'])}
+    else{const nx=P[N.bi];if(nx&&nx[0]-N.inc<3000&&N.bi<P.length-1)tips.push(['warn','Knapp vor der nächsten Stufe','Nur noch <b>'+eur(Math.round(nx[0]-N.inc))+'</b> bis zur nächsten Paušal-Stufe. Darüber steigt die Steuer um '+eur(Math.round(P[N.bi+1][1]*.12-nx[1]*.12))+' im Jahr.'])}
+    if(y===2026)tips.push(['','Ab 2027 neue Paušal-Stufen','Ab 1.1.2027 steigt die Bemessung über 40.000 € Einnahmen stark (NN 142/2026): Stufe 40–50k von 7.500 € auf 15.000 €, Stufe 50–60k von 9.000 € auf 27.000 €. Die Steuer dort verdoppelt bis verdreifacht sich.']);
+    tips.push(['','Beiträge fix','Die Doprinosi von '+eur(HR_PAUS_DOP)+' im Jahr (2026) zahlst du als Paušalist gleich, egal wie viel du verdienst. Gilt, wenn der Obrt deine einzige Versicherung ist.'])}
+  else if(r.form==='obrt'){if(N.G<N.minB)tips.push(['','Mindestbeitrag','Dein Gewinn liegt unter der Mindest-Bemessung von '+eur(Math.round(N.minB))+' im Jahr. Die Doprinosi zahlst du trotzdem auf diesen Betrag, also mehr Gewinn kostet hier erst mal keine zusätzlichen Beiträge.']);
+    tips.push(['','Mehr Umsatz lohnt sich','Beim Obrt mit Büchern gibt es keine Grenze, ab der dir weniger bleibt. Höher besteuert wird nur der Teil über 60.000 € Bemessung.']);
+    if(N.G>=30000&&N.inc<=60000)tips.push(['','Paušal prüfen','Bei Einnahmen bis 60.000 € kann ein Paušalni obrt deutlich günstiger sein. Stell in den Steuer-Angaben testweise auf Paušal um und vergleich.'])}
+  else tips.push(['','d.o.o.','Gerechnet ist Porez na dobit plus 12 % auf eine volle Ausschüttung. Ein Geschäftsführer-Gehalt mit Doprinosi ist nicht eingerechnet.'])}
+{const _tt=firmaTaxTiles;firmaTaxTiles=function(y){const X=firmaTax(y);if(X.land!=='hr')return _tt(y);if(!X.f)return '';const r=X.rest;
+  return '<section class="fsum ftax"><button data-act="fTax"><span>Abgaben '+y+' geschätzt ›</span><b class="num neg">'+eur(Math.round(X.tax))+'</b></button>'
+    +'<button data-act="fTax"><span>'+(r>=0?'Noch zurücklegen ›':'Zu viel gezahlt ›')+'</span><b class="num '+(r>=0?'warn':'pos')+'">'+eur(Math.round(Math.abs(r)))+'</b></button>'
+    +'<button data-act="fTax"><span>Gewinn '+y+' nach Abgaben ›</span><b class="num">'+eur(Math.round(X.net))+'</b></button></section>'
+    +'<p class="hint ftaxh">Steuerland <b>Kroatien</b> (Test): '+HR_FORM[X.form]+', '+esc(X.cityL)+(X.proj?', hochgerechnet aus '+String(X.mon).replace('.',',')+' Monaten':'')+'. Keine Steuerberatung. <button class="small link" data-act="taxSet">Steuer-Angaben ändern ›</button></p>'
+    +'<section class="tzone tzclick" data-act="taxSim" role="button" tabindex="0" aria-label="Steuer-Rechner öffnen"><div class="h2row"><h3>Deine Stufe '+y+'</h3><span class="small lnk">Was wäre, wenn … ›</span></div>'+gBar(hrZones(X),X.hr.x)
+    +'<p class="hint">'+(X.form==='pausal'?'Einnahmen hochgerechnet: <b class="num">'+eur(Math.round(X.incP))+'</b>, Paušal-Stufe '+(X.hr.bi+1)+' von 7.':X.form==='doo'?'Einnahmen hochgerechnet: <b class="num">'+eur(Math.round(X.incP))+'</b>.':'Gewinn nach Doprinosi: <b class="num">'+eur(Math.round(X.hr.x))+'</b>. Bis '+eur(Math.round(X.hr.odb))+' Osobni odbitak steuerfrei.')+'</p></section>'}}
+{const _fd=fTaxDlg;fTaxDlg=function(){const y=+fq().slice(0,4),X=firmaTax(y);if(X.land!=='hr')return _fd();const r=X.hr,R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
+  let h='<div class="mhead"><div><h3>Abgaben '+y+' (Kroatien)</h3><small>'+HR_FORM[X.form]+' · '+esc(X.cityL)+'</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><div class="elist kvs">'
+   +R('Einnahmen'+(X.proj?' hochgerechnet':''),eur(Math.round(X.incP)))+R('Gewinn'+(X.proj?' hochgerechnet':''),eur(Math.round(X.G)))+'</div><h4 class="mgh">Abgaben</h4><div class="elist kvs">';
+  if(r.form==='pausal')h+=R('Paušal-Stufe '+(r.bi+1),eur(r.base),'Bemessung laut Tabelle'+(r.over?', über 60.000 € kein Paušal mehr':''))+R('Paušalni porez 12 %',eur(r.por))+R('Doprinosi (MIO I, MIO II, zdravstveno)',eur(r.dop),'fester Betrag 2026, Basis 797,20 € im Monat');
+  else if(r.form==='doo')h+=R('Porez na dobit '+Math.round(r.r*100)+' %',eur(r.dob))+R('Porez auf Ausschüttung 12 %',eur(r.div),'wenn der ganze Rest ausgezahlt wird');
+  else h+=R('Doprinosi MIO 20 %',eur(r.mio),r.G<r.minB?'Mindest-Bemessung '+eur(Math.round(r.minB)):'auf den Gewinn')+R('Doprinosi zdravstveno 16,5 %',eur(r.zo))+R('Osobni odbitak',eur(-Math.round(r.odb)),'600 € im Monat plus Kinder und Angehörige','pos')+R('Steuerbemessung',eur(Math.round(r.base)))+R('Porez na dohodak',eur(r.por),Math.round(X.R.lo*100)+' % bis 60.000 €, darüber '+Math.round(X.R.hi*100)+' %');
+  h+='<div class="erow" style="border-top:2px solid var(--line)"><span><b>= Abgaben geschätzt</b></span><span class="num neg"><b>'+eur(Math.round(X.tax))+'</b></span></div>'
+   +R('− Schon gezahlt '+y,eur(-Math.round(X.paid)),X.paidL.length+' Zahlungen an Porezna, HZZO oder Mirovinsko','pos')
+   +'<div class="erow" style="border-top:2px solid var(--line)"><span><b>= '+(X.rest>=0?'Noch zurücklegen':'Zu viel gezahlt')+'</b></span><span class="num"><b>'+eur(Math.round(Math.abs(X.rest)))+'</b></span></div></div>'
+   +'<p class="hint">Testversion. Vereinfacht: Doprinosi beim Obrt werden auf den Gewinn dieses Jahres gerechnet (eigentlich auf den des Vorjahres) und mindern die Steuer. PDV ist nicht eingerechnet. Quellen: Porezna uprava, Narodne novine. Keine Steuerberatung.</p>';
+  modal(h+'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>')}}
+{const _ts=taxSetDlg;taxSetDlg=function(){_ts();const T=taxSet(),box=$('#modal .mbox');if(!box)return;const hr=T.land==='hr';
+  const top='<label>Steuerland<select id="f-tland"><option value="de"'+sel(!hr)+'>Deutschland</option><option value="hr"'+sel(hr)+'>Kroatien (Test)</option></select></label>'
+   +'<div id="f-hrbox"'+(hr?'':' hidden')+'><label>Rechtsform<select id="f-hrf">'+Object.entries(HR_FORM).map(([k,v])=>'<option value="'+k+'"'+sel((T.hrForm||'obrt')===k)+'>'+v+'</option>').join('')+'</select></label>'
+   +'<label>Stadt / Gemeinde (Steuersätze)<select id="f-hrc">'+Object.entries(HR_CITY).map(([k,v])=>'<option value="'+k+'"'+sel((T.hrCity||'pula')===k)+'>'+v.l+' – '+Math.round(v.lo*100)+' % / '+Math.round(v.hi*100)+' %</option>').join('')+'<option value="own"'+sel(T.hrCity==='own')+'>Andere Stadt: Sätze selbst eintragen</option></select></label>'
+   +'<div class="row2" id="f-hrown"><label>Niža stopa %<input id="f-hrlo" inputmode="decimal" value="'+(T.hrLo||'')+'" placeholder="20"></label><label>Viša stopa %<input id="f-hrhi" inputmode="decimal" value="'+(T.hrHi||'')+'" placeholder="30"></label></div>'
+   +'<p class="hint">Die Sätze deiner Stadt stehen in der <a class="lnk" href="https://porezna-uprava.gov.hr/hr/porezne-stope-godisnjeg-poreza-na-dohodak/4764" target="_blank" rel="noopener">Tabelle der Porezna uprava</a>.</p>'
+   +'<div class="row2"><label>Kinder<input id="f-hrk" inputmode="numeric" value="'+(T.hrKids||'')+'" placeholder="0"></label><label>Weitere Angehörige<input id="f-hrd" inputmode="numeric" value="'+(T.hrDep||'')+'" placeholder="0"></label></div></div>';
+  const h3=box.querySelector('h3');h3.nextElementSibling.insertAdjacentHTML('afterend',top);
+  const de=[...box.querySelectorAll('label,p.hint')].filter(e=>e.querySelector('#f-tj,#f-tp,#f-tkm,#f-tkv,#f-tkg')||(/Krankengeld \d/.test(e.textContent)));de.forEach(e=>e.classList.add('deonly'));if(hr)de.forEach(e=>e.style.display='none');hrOwnToggle()}}
+function hrOwnToggle(){const c=$('#f-hrc'),o=$('#f-hrown');if(c&&o)o.style.display=c.value==='own'?'':'none'}
+document.addEventListener('change',e=>{if(e.target.id==='f-hrc')return hrOwnToggle();if(e.target.id!=='f-tland')return;const hr=e.target.value==='hr';$('#f-hrbox').hidden=!hr;document.querySelectorAll('#modal .deonly').forEach(x=>x.style.display=hr?'none':'')});
+function taxSetExtra(T,n){const l=$('#f-tland');if(!l)return;T.land=l.value;T.hrForm=$('#f-hrf').value;T.hrCity=$('#f-hrc').value;T.hrLo=n($('#f-hrlo').value)||'';T.hrHi=n($('#f-hrhi').value)||'';T.hrKids=Math.min(5,n($('#f-hrk').value));T.hrDep=n($('#f-hrd').value);}
