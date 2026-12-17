@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.0';
+const APP_VER='1.46.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3763,7 +3763,7 @@ function blCard(d0,d1){const T=S.txs.filter(t=>t.biz&&t.type!=='ignore'&&t.date>
   if(ui.blMsg)st+='<p class="hint" style="color:var(--warn)">'+esc(ui.blMsg)+'</p>';
   const sum=-T.reduce((s,t)=>s+t.amount,0),ch=T.filter(t=>t.chk).length;
   return '<section class="card blcard"><div class="h2row"><h3>Privat bezahlte Firmenausgaben</h3>'+(T.length?'<b class="num neg">−'+eur(Math.round(sum))+'</b>':'')+'</div>'
-   +'<p class="hint">Belege aus dem Ordner Firma, die nicht vom Firmenkonto bezahlt wurden, und Fahrtkosten. Sie zählen bei Ausgaben und Steuer mit. Falsch? Antippen und ausblenden.</p>'
+   +'<p class="hint">Belege aus dem Ordner Firma, die nicht vom Firmenkonto bezahlt wurden, und Fahrtkosten. Sie zählen bei Ausgaben und Steuer mit. Taucht eine Zahlung später doch auf dem Firmenkonto auf, blendet die App den Beleg selbst aus. Falsch? Antippen und ausblenden.</p>'
    +(ch?'<div class="tip"><b>'+ch+' '+(ch===1?'Beleg':'Belege')+' bitte prüfen</b> Der Betrag war nicht sicher lesbar. Antippen und mit dem Beleg vergleichen.</div>':'')
    +(T.length?'<div class="elist kvs">'+T.map(t=>'<button class="erow ebtn" data-act="blTx" data-id="'+t.id+'"><span><b>'+esc(t.name)+(t.chk?' <span class="badge warn">prüfen</span>':'')+'</b><small>'+dfmt(t.date)+' · '+esc(t.category||'')+(t.paidBy?' · '+esc(t.paidBy):'')+'</small></span><span class="num neg">−'+eur(Math.abs(t.amount))+'</span></button>').join('')+'</div>':'')
    +st+'</section>'}
@@ -3786,3 +3786,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="blTx"
   if(b.dataset.act==='blHide'){t.type='ignore';t.chk=0}
   else{const a=Math.abs(+String($('#bl-a').value).replace(/\./g,'').replace(',','.'));const d=$('#bl-d').value;if(a)t.amount=-a;if(/^\d{4}-\d{2}-\d{2}$/.test(d))t.date=d;t.chk=0}
   save();closeModal();render()},true);
+
+/* 1.46.1: Beleg-Einträge automatisch ausblenden, sobald dieselbe Zahlung auf dem Firmenkonto auftaucht (kein Doppelzählen) */
+function blDedupe(){const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id)),used=new Set(S.txs.filter(t=>t.biz&&t.dupOf).map(t=>t.dupOf));let n=0;
+  const day=d=>Date.parse(d)/864e5;
+  for(const t of S.txs){if(!t.biz||t.type==='ignore'||t.category==='Fahrtkosten')continue;
+    const m=S.txs.find(b=>ids.has(b.accountId)&&!used.has(b.id)&&b.amount<0&&Math.abs(b.amount-t.amount)<=.01&&day(b.date)-day(t.date)>=-7&&day(b.date)-day(t.date)<=60);
+    if(m){t.type='ignore';t.dupOf=m.id;t.chk=0;used.add(m.id);n++}}
+  if(n){save();toast(n+(n===1?' Beleg wurde':' Belege wurden')+' vom Firmenkonto bezahlt und zählt jetzt nur einmal.')}return n}
+{const _bi=blImport;blImport=function(j){const n=_bi(j);blDedupe();return n}}
+{const _vf2=vFirma;vFirma=function(){blDedupe();return _vf2.apply(this,arguments)}}
