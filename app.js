@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.45.0';
+const APP_VER='1.45.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3628,12 +3628,12 @@ function taxSimDlg(){const y=+todayISO().slice(0,4),X=firmaTax(y);ui.tsim=ui.tsi
    +'<label>Ausgaben, die du noch dieses Jahr bezahlen würdest<input id="ts-m" inputmode="decimal" value="'+(s.minus||'')+'" placeholder="0"></label>'
    +'<div id="ts-g" class="tsg"></div>'+'<label>Deine Schätzung für '+(y+1)+': Gewinn im ganzen Jahr<small class="hint" style="display:block;margin:2px 0 4px">Nur für den Vergleich Dezember oder Januar. Ändert sich nicht mit dem Regler, weil es um nächstes Jahr geht. Vorausgefüllt mit deinem Gewinn '+y+' ohne Extras.</small><input id="ts-n" inputmode="decimal" value="'+s.next+'"></label>'
    +'<div id="ts-out"></div>'
-   +'<p class="hint">Nur eine Orientierung, keine Steuerberatung. Gerechnet mit deinen Steuer-Angaben ('+(X.land==='hr'?'Kroatien, '+HR_FORM[X.form]+', '+X.cityL:(X.J?'zusammen veranlagt':'einzeln veranlagt'))+') und den Regeln '+y+(X.land==='hr'?', für '+(y+1)+' mit den schon beschlossenen Änderungen':', auch für '+(y+1))+'. Gespeichert wird hier nichts. Bei größeren Beträgen kurz den Steuerberater fragen.</p>'
+   +'<p class="hint">Nur eine Orientierung, keine Steuerberatung. Gerechnet mit deinen Steuer-Angaben ('+(X.land==='hr'?'Kroatien, '+HR_FORM[X.form]+', '+X.cityL:(X.J?'zusammen veranlagt':'einzeln veranlagt'))+') und den Regeln '+y+(X.land==='hr'?', für '+(y+1)+' mit den schon beschlossenen Änderungen':', für '+(y+1)+' ohne Krankengeld')+'. Gespeichert wird hier nichts. Bei größeren Beträgen kurz den Steuerberater fragen.</p>'
    +'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>');
   taxSimOut()}
 function taxSimOut(){const o=$('#ts-out');if(!o)return;const y=+todayISO().slice(0,4),X=firmaTax(y),s=ui.tsim,n=v=>Math.max(0,+String(v||'').replace(/\./g,'').replace(',','.')||0);
   s.plus=n($('#ts-p').value);s.minus=n($('#ts-m').value);s.next=n($('#ts-n').value);
-  const HR=X.land==='hr',C=(G,inc,yr)=>HR?X.C(G,inc,yr||y):taxCalcG(G,X),I0=X.incP||0;
+  const HR=X.land==='hr',C=(G,inc,yr)=>HR?X.C(G,inc,yr||y):taxCalcG(G,yr&&yr>y?Object.assign({},X,{kg:0}):X),I0=X.incP||0;
   const B=C(X.G,I0),d=s.plus-s.minus,N=C(X.G+d,I0+s.plus),dT=N.tax-B.tax,keep=d-dT;
   const g=$('#ts-g');if(g)g.innerHTML='<span>Dein Gewinn '+y+' mit deinen Zahlen</span><b class="num">'+eur(Math.round(X.G))+(d?' → '+eur(Math.round(X.G+d)):'')+'</b>';
   const gr=(G,I)=>(C(G+100,I+100).tax-C(G,I).tax)/100,p=v=>Math.round(v*100)+' %',R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
