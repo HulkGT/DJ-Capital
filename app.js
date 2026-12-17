@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.43.3';
+const APP_VER='1.44.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3603,3 +3603,58 @@ async function ocrText(file){const P=await ctrPages(file);if(!P.length)return ''
   const w=await T.createWorker(['hrv','deu'],1,{workerPath:OCRB+'worker.min.js',corePath:OCRB,langPath:OCRB+'lang',gzip:true});let out='';
   try{for(let i=0;i<P.length;i++){const r=await w.recognize('data:image/jpeg;base64,'+P[i]);out+=(r&&r.data&&r.data.text||'')+'\n'}}finally{try{await w.terminate()}catch(e){}}
   if(out.trim().length>=200)toast('Text erkannt. Bitte die übernommenen Werte kurz prüfen, bei Scans kann sich die App verlesen.');return out}
+
+/* 1.44.0: Steuer-Rechner „Was wäre, wenn …“ – Leiste antippen, Mehrumsatz ausprobieren, Empfehlung */
+function taxCalcG(G,X){const ge=Math.floor(Math.max(0,G-24500)/100)*100,mess=ge*.035,gew=Math.round(mess*GEW_HEBE);
+  const J=X.J,zvE=Math.max(0,G-X.kvDed-X.pausch)+(J?(+X.TS.partner||0):0);
+  const tarif=x=>J?2*estTarif(x/2):estTarif(x),rb=zvE+X.kg,rate=rb>0?tarif(rb)/rb:0;
+  const est0=Math.round(X.kg?zvE*rate:tarif(zvE)),cred=Math.min(Math.round(mess*4),est0,gew),est=est0-cred;
+  const sf=J?40700:20350,soli=est>sf?Math.round(Math.min(est*.055,(est-sf)*.119)):0;
+  return {G,zvE,est0,est,gew,cred,soli,sf,tax:est+gew+soli}}
+const TZ_Z=k=>[{to:12348*k,w:16,l:'0 %',n:'steuerfrei'},{to:17799*k,w:14,l:'14–24 %',n:'Zone 2'},{to:69878*k,w:40,l:'24–42 %',n:'Zone 3'},{to:277825*k,w:20,l:'42 %',n:'Spitzensteuersatz'},{to:Infinity,w:10,l:'45 %',n:'Reichensteuer'}];
+function tzPos(x,J){const Z=TZ_Z(J?2:1);x=Math.max(0,x||0);let pos=0,from=0;for(let i=0;i<Z.length;i++){const z=Z[i];if(x<=z.to)return {pos:pos+(z.to===Infinity?z.w*.3:z.w*((x-from)/(z.to-from))),zi:i};pos+=z.w;from=z.to}return {pos:97,zi:4}}
+function tzBar(x,J,x2){const Z=TZ_Z(J?2:1),a=tzPos(x,J),b=x2!=null?tzPos(x2,J):null,zi=b?b.zi:a.zi;
+  const cols=['var(--good)','#9bd36b','var(--warn)','var(--bad)','#c0306a'];
+  return '<div class="tzbar">'+Z.map((z,i)=>'<span style="flex:'+z.w+';background:'+cols[i]+(i===zi||i===a.zi?'':';opacity:.38')+'"></span>').join('')
+   +'<i class="tzmk" style="left:'+a.pos.toFixed(1)+'%"></i>'+(b&&Math.abs(b.pos-a.pos)>.2?'<i class="tzmk tzsim" style="left:'+b.pos.toFixed(1)+'%"></i>':'')+'</div>'
+   +'<div class="tzlab">'+Z.map((z,i)=>'<span style="flex:'+z.w+'"'+(i===zi?' class="on"':'')+'>'+z.l+'</span>').join('')+'</div>'}
+{const _tz=taxZones;taxZones=function(G,J){const h=_tz.apply(this,arguments);
+  return h.replace('<section class="tzone">','<section class="tzone tzclick" data-act="taxSim" role="button" tabindex="0" aria-label="Steuer-Rechner öffnen">')
+    .replace('</h3></div>','</h3><span class="small lnk">Was wäre, wenn … ›</span></div>')}}
+function taxSimDlg(){const y=+todayISO().slice(0,4),X=firmaTax(y);ui.tsim=ui.tsim||{plus:5000,minus:0,next:null};const s=ui.tsim;if(s.next==null)s.next=Math.round(X.G/1000)*1000;
+  modal('<div class="mhead"><div><h3>Was wäre, wenn …</h3><small>Steuer-Rechner '+y+' zum Ausprobieren</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div>'
+   +'<label>Zusätzliche Einnahmen bis 31.12. (netto, ohne MwSt.)<input id="ts-p" inputmode="decimal" value="'+s.plus+'"></label>'
+   +'<input type="range" id="ts-pr" min="0" max="50000" step="500" value="'+Math.min(50000,s.plus)+'" aria-label="Zusätzliche Einnahmen">'
+   +'<label>Ausgaben, die du noch dieses Jahr bezahlen würdest<input id="ts-m" inputmode="decimal" value="'+(s.minus||'')+'" placeholder="0"></label>'
+   +'<label>Gewinn, den du '+(y+1)+' ungefähr erwartest<input id="ts-n" inputmode="decimal" value="'+s.next+'"></label>'
+   +'<div id="ts-out"></div>'
+   +'<p class="hint">Nur eine Orientierung, keine Steuerberatung. Gerechnet mit deinen Steuer-Angaben ('+(X.J?'zusammen veranlagt':'einzeln veranlagt')+') und dem Tarif 2026, auch für '+(y+1)+'. Gespeichert wird hier nichts. Bei größeren Beträgen kurz den Steuerberater fragen.</p>'
+   +'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>');
+  taxSimOut()}
+function taxSimOut(){const o=$('#ts-out');if(!o)return;const y=+todayISO().slice(0,4),X=firmaTax(y),s=ui.tsim,n=v=>Math.max(0,+String(v||'').replace(/\./g,'').replace(',','.')||0);
+  s.plus=n($('#ts-p').value);s.minus=n($('#ts-m').value);s.next=n($('#ts-n').value);
+  const C=G=>taxCalcG(G,X),B=C(X.G),d=s.plus-s.minus,N=C(X.G+d),dT=N.tax-B.tax,keep=d-dT;
+  const gr=G=>(C(G+100).tax-C(G).tax)/100,p=v=>Math.round(v*100)+' %',R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
+  const Z=TZ_Z(X.J?2:1),zN=tzPos(N.zvE,X.J).zi,nx=Z[zN].to;
+  let h='<h4 class="mgh">Deine Stufe</h4>'+tzBar(B.zvE,X.J,N.zvE)
+   +'<p class="hint">Strich = heute ('+eur(Math.round(B.zvE))+'), gestrichelt = mit deinen Zahlen ('+eur(Math.round(N.zvE))+').'+(nx!==Infinity?' Danach noch <b class="num">'+eur(Math.round(nx-N.zvE+1))+'</b> bis zur nächsten Stufe.':'')+'</p>'
+   +'<div class="elist kvs">'
+   +R('Steuersatz auf den nächsten Euro',p(gr(X.G))+' → '+p(gr(X.G+d)),'Einkommensteuer, Gewerbesteuer und Soli zusammen')
+   +R('Steuer zusätzlich',(dT>=0?'+':'−')+eur(Math.abs(Math.round(dT))),dT>=0?'auf deine zusätzlichen Einnahmen':'gespart durch die Ausgaben',dT>0?'neg':'pos')
+   +(d>0?R('Davon bleibt dir',eur(Math.round(keep)),'von 1.000 € bleiben etwa '+eur(Math.round(keep/d*1000)),'pos'):'')
+   +(dT>0?R('Dafür zurücklegen',eur(Math.ceil(dT/50)*50),'aufs Steuer-Sparkonto, wenn das Geld kommt','warn'):'')
+   +'</div><h4 class="mgh">Empfehlung</h4>';
+  const tips=[];
+  if(s.plus>0){const now=C(X.G+s.plus).tax-C(X.G).tax,jan=C(s.next+s.plus).tax-C(s.next).tax,diff=Math.round(now-jan);
+    if(diff>=100)tips.push(['good','Lieber im Januar kassieren','Wenn die '+eur(s.plus)+' erst ab 1.1. auf dem Konto eingehen, zählen sie für '+(y+1)+'. Das spart etwa <b>'+eur(diff)+'</b> Steuer, weil du nächstes Jahr weniger erwartest. Es zählt, wann das Geld eingeht, nicht das Rechnungsdatum.']);
+    else if(diff<=-100)tips.push(['warn','Lieber noch dieses Jahr kassieren','Nächstes Jahr erwartest du mehr Gewinn. Gehen die '+eur(s.plus)+' noch bis 31.12. ein, sparst du etwa <b>'+eur(-diff)+'</b> gegenüber Januar.']);
+    else tips.push(['','Zeitpunkt egal','Ob das Geld im Dezember oder Januar kommt, macht kaum einen Unterschied (unter 100 €). Nimm es, wann es passt.'])}
+  if(s.minus>0){const sv=Math.round(C(X.G+s.plus).tax-C(X.G+s.plus-s.minus).tax);tips.push(['good','Ausgabe vorziehen',eur(s.minus)+' noch dieses Jahr bezahlt senken die Steuer um etwa <b>'+eur(sv)+'</b>. Lohnt sich aber nur für Dinge, die du sowieso brauchst. Bis 800 € netto pro Stück sofort voll absetzbar, Computer und Software auch darüber. Andere teurere Dinge werden über mehrere Jahre verteilt.'])}
+  if(N.est>N.sf&&N.est<N.sf*1.86)tips.push(['warn','Soli-Zone','Deine Einkommensteuer liegt knapp über der Soli-Freigrenze. Hier steigt der Soli schnell an, bis zu 11,9 % jedes weiteren Steuer-Euros. Ausgaben vorziehen wirkt hier besonders gut.']);
+  if(X.G+d>24500&&X.G+d<40000)tips.push(['','Gewerbesteuer','Ab 24.500 € Gewinn fällt Gewerbesteuer an (Frankfurt 460 %). Den größten Teil bekommst du bei der Einkommensteuer angerechnet, '+(N.gew-N.cred>0?'übrig bleiben etwa '+eur(N.gew-N.cred)+'.':'bei dir bleibt dabei kaum etwas übrig.')]);
+  tips.push(['','Mehr Umsatz lohnt sich immer','Bei der Einkommensteuer gibt es keine Grenze, ab der du mit mehr Umsatz weniger übrig hast. Höher besteuert wird nur der Teil über einer Stufe. Also keinen Auftrag wegen der Stufe ablehnen.']);
+  h+=tips.map(t=>'<div class="tstip '+t[0]+'"><b>'+t[1]+'</b><p>'+t[2]+'</p></div>').join('');
+  o.innerHTML=h}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="taxSim"]');if(!b||e.target.closest('[data-act="taxSet"]'))return;e.preventDefault();e.stopPropagation();taxSimDlg()},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-act="taxSim"]')){e.preventDefault();taxSimDlg()}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.id||!/^ts-/.test(t.id))return;if(t.id==='ts-pr')$('#ts-p').value=t.value;else if(t.id==='ts-p')$('#ts-pr').value=Math.min(50000,+String(t.value).replace(/\./g,'').replace(',','.')||0);taxSimOut()});
