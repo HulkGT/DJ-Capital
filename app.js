@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.44.0';
+const APP_VER='1.44.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3626,7 +3626,7 @@ function taxSimDlg(){const y=+todayISO().slice(0,4),X=firmaTax(y);ui.tsim=ui.tsi
    +'<label>Zusätzliche Einnahmen bis 31.12. (netto, ohne MwSt.)<input id="ts-p" inputmode="decimal" value="'+s.plus+'"></label>'
    +'<input type="range" id="ts-pr" min="0" max="50000" step="500" value="'+Math.min(50000,s.plus)+'" aria-label="Zusätzliche Einnahmen">'
    +'<label>Ausgaben, die du noch dieses Jahr bezahlen würdest<input id="ts-m" inputmode="decimal" value="'+(s.minus||'')+'" placeholder="0"></label>'
-   +'<label>Gewinn, den du '+(y+1)+' ungefähr erwartest<input id="ts-n" inputmode="decimal" value="'+s.next+'"></label>'
+   +'<div id="ts-g" class="tsg"></div>'+'<label>Deine Schätzung für '+(y+1)+': Gewinn im ganzen Jahr<small class="hint" style="display:block;margin:2px 0 4px">Nur für den Vergleich Dezember oder Januar. Ändert sich nicht mit dem Regler, weil es um nächstes Jahr geht. Vorausgefüllt mit deinem Gewinn '+y+' ohne Extras.</small><input id="ts-n" inputmode="decimal" value="'+s.next+'"></label>'
    +'<div id="ts-out"></div>'
    +'<p class="hint">Nur eine Orientierung, keine Steuerberatung. Gerechnet mit deinen Steuer-Angaben ('+(X.J?'zusammen veranlagt':'einzeln veranlagt')+') und dem Tarif 2026, auch für '+(y+1)+'. Gespeichert wird hier nichts. Bei größeren Beträgen kurz den Steuerberater fragen.</p>'
    +'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>');
@@ -3636,6 +3636,7 @@ function taxSimOut(){const o=$('#ts-out');if(!o)return;const y=+todayISO().slice
   const C=G=>taxCalcG(G,X),B=C(X.G),d=s.plus-s.minus,N=C(X.G+d),dT=N.tax-B.tax,keep=d-dT;
   const gr=G=>(C(G+100).tax-C(G).tax)/100,p=v=>Math.round(v*100)+' %',R=(a,b,c,cls)=>'<div class="erow"><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num '+(cls||'')+'">'+b+'</span></div>';
   const Z=TZ_Z(X.J?2:1),zN=tzPos(N.zvE,X.J).zi,nx=Z[zN].to;
+  const g=$('#ts-g');if(g)g.innerHTML='<span>Dein Gewinn '+y+' mit deinen Zahlen</span><b class="num">'+eur(Math.round(X.G))+(d?' → '+eur(Math.round(X.G+d)):'')+'</b>';
   let h='<h4 class="mgh">Deine Stufe</h4>'+tzBar(B.zvE,X.J,N.zvE)
    +'<p class="hint">Strich = heute ('+eur(Math.round(B.zvE))+'), gestrichelt = mit deinen Zahlen ('+eur(Math.round(N.zvE))+').'+(nx!==Infinity?' Danach noch <b class="num">'+eur(Math.round(nx-N.zvE+1))+'</b> bis zur nächsten Stufe.':'')+'</p>'
    +'<div class="elist kvs">'

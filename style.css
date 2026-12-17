@@ -658,3 +658,4 @@ html.dark .aacc{background:#1f2533;border-color:#2b3242}
 .tstip.good{border-color:var(--good)}.tstip.warn{border-color:var(--warn)}
 .tstip p{margin:3px 0 0;font-size:.86rem;line-height:1.4;color:var(--muted)}
 .tstip p b{color:var(--ink)}
+.tsg{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:8px 12px;margin:2px 0 12px;border-radius:10px;background:var(--surface2,rgba(127,127,127,.08));font-size:.9rem}
