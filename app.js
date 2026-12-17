@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.1';
+const APP_VER='1.46.2';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3447,7 +3447,7 @@ function yearChart(ser,total,opt){ser=opt&&opt.ser||worthSeries(1);const T=today
   let base=opt&&opt.base!=null?opt.base:yearStartTotal();
   const inY=ser.filter(s=>s.date>=Yr+'-01-01'&&s.date<T);if(base==null){if(!inY.length)return '';base=inY[0].value}
   const pts0=[{date:Yr+'-01-01',value:base}].concat(inY,[{date:T,value:total}]);
-  const WIDE=window.innerWidth>=900,W=WIDE?760:320,H=WIDE?210:132,L=6,R=6,top=30,bot=20,vals=pts0.map(p=>p.value);let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||Math.abs(base)*.02||1)*.18;mn-=pad;mx+=pad;
+  const W=chartW(),WIDE=W>400,H=WIDE?Math.round(Math.min(240,Math.max(150,W*.3))):132,L=6,R=6,top=30,bot=20,vals=pts0.map(p=>p.value);let mn=Math.min(...vals),mx=Math.max(...vals);const pad=(mx-mn||Math.abs(base)*.02||1)*.18;mn-=pad;mx+=pad;
   const X=d=>L+(Date.parse(d)-y0)/(y1-y0)*(W-L-R),Yv=v=>top+(1-(v-mn)/(mx-mn))*(H-top-bot),by=Yv(base);
   const P=pts0.map(p=>[X(p.date),Yv(p.value)]),line=P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '),last=P[P.length-1];
   const area=P[0][0].toFixed(1)+','+by.toFixed(1)+' '+line+' '+last[0].toFixed(1)+','+by.toFixed(1);
@@ -3479,7 +3479,7 @@ function accLinesChart(total){const T=todayISO(),Yr=T.slice(0,4),A=accsVis();if(
   const pr=propTotal();const S2=A.map((a,i)=>({a,c:ACC_COL[i%ACC_COL.length],v:D.map((d,j)=>j===D.length-1?((accValue(a)||{}).value||0):accValueAtB(a,d))})).sort((x,y)=>y.v[y.v.length-1]-x.v[x.v.length-1]);
   S2.forEach((x,i)=>x.c=ACC_COL[i%ACC_COL.length]);
   const tot=D.map((_,j)=>S2.reduce((s,x)=>s+x.v[j],0)+pr);tot[tot.length-1]=total;{const ys=yearStartTotal();if(ys!=null)tot[0]=ys}
-  const WIDE=window.innerWidth>=900,W=WIDE?760:320,H=WIDE?240:170,L=6,R=44,top=12,bot=22,y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
+  const W=chartW(),WIDE=W>400,H=WIDE?Math.round(Math.min(260,Math.max(180,W*.34))):170,L=6,R=44,top=12,bot=22,y0=Date.parse(Yr+'-01-01'),y1=Date.parse((+Yr+1)+'-01-01');
   const all=tot.concat(...S2.map(x=>x.v)),mn=Math.min(0,...all),mx=Math.max(...all)*1.08||1;
   const X=d=>L+(Date.parse(d)-y0)/(y1-y0)*(W-L-R),Y=v=>top+(1-(v-mn)/(mx-mn))*(H-top-bot);
   const pl=v=>v.map((x,j)=>X(j?D[j]:Yr+'-01-01').toFixed(1)+','+Y(x).toFixed(1)).join(' ');
@@ -3796,3 +3796,8 @@ function blDedupe(){const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma')
   if(n){save();toast(n+(n===1?' Beleg wurde':' Belege wurden')+' vom Firmenkonto bezahlt und zählt jetzt nur einmal.')}return n}
 {const _bi=blImport;blImport=function(j){const n=_bi(j);blDedupe();return n}}
 {const _vf2=vFirma;vFirma=function(){blDedupe();return _vf2.apply(this,arguments)}}
+
+/* 1.46.2: Diagramme am PC in echter Breite zeichnen, damit Schrift und Beschriftung nicht winzig werden */
+function chartW(){if(window.innerWidth<900)return 320;return ui.chW||560}
+{const _r=render;render=function(){const r=_r.apply(this,arguments);if(window.innerWidth>=900)requestAnimationFrame(()=>{const c=document.querySelector('svg.ychart,svg.chart');if(!c)return;const w=Math.round(c.getBoundingClientRect().width);if(w>200&&Math.abs(w-(ui.chW||560))>30){ui.chW=Math.min(1000,w);try{_r()}catch(e){}}});return r}}
+window.addEventListener('resize',()=>{clearTimeout(ui.chT);ui.chT=setTimeout(()=>{if(window.innerWidth>=900){ui.chW=0;try{if(S&&!locked)render()}catch(e){}}},250)});
