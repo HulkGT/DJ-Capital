@@ -1906,7 +1906,7 @@ function textGuess(text){const T=String(text||'').replace(/\s+/g,' ');const o={}
   const ib=T.match(/\b(HR\d{2}\s?(?:\d{4}\s?){4}\d{1}|DE\d{2}\s?(?:\d{4}\s?){4}\d{2})\b/);if(ib)o.iban=ib[1].replace(/\s/g,'');
   return o}
 async function scanBill(bytes,type){const out={text:'',code:'',fmt:'',crop:''};const cv=[];
-  try{if(/pdf/i.test(type)){const L=await loadPdfjs();const doc=await L.getDocument({data:bytes.slice(0)}).promise;
+  try{if(/pdf/i.test(type)){const L=await loadPdfjs();const doc=await L.getDocument({isEvalSupported:false,data:bytes.slice(0)}).promise;
       for(let p=1;p<=Math.min(doc.numPages,3);p++){const pg=await doc.getPage(p);try{const tc=await pg.getTextContent();out.text+=tc.items.map(i=>i.str).join(' ')+'\n'}catch(e){}
         const vp=pg.getViewport({scale:3});const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;cv.push(c)}}
     else{const bmp=await createImageBitmap(new Blob([bytes],{type}));const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);cv.push(c)}}catch(e){out.err='render'}
@@ -2387,7 +2387,7 @@ I18N.push(['Objekt-Akte','Property file','Dosje objekta'],['Verträge & Kautione
 I18N.push(['Verlängert sich um','Renews by','Produljuje se za'],['{n} Monate','{n} months','{n} mjeseci'],['Fehlende Daten aus einer Datei dazunehmen, z. B. aus Excel','Add missing data from a file, e.g. from Excel','Dodaj podatke koji nedostaju iz datoteke, npr. iz Excela'],['Bitte eintragen, was gemacht wurde.','Please enter what was done.','Upiši što je napravljeno.'],['Bitte den Monat wählen.','Please choose the month.','Odaberi mjesec.'],['Bitte eine Datei auswählen.','Please choose a file.','Odaberi datoteku.'],['Die Datei kann nicht gelesen werden.','The file cannot be read.','Datoteka se ne može pročitati.']);
 
 /* ---------- Mietvertrag lesen: Mieter, Miete, Kaution, Laufzeit in die Einheit übernehmen ---------- */
-async function ctrText(file){const L=await loadPdfjs();const pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+async function ctrText(file){const L=await loadPdfjs();const pdf=await L.getDocument({isEvalSupported:false,data:new Uint8Array(await file.arrayBuffer())}).promise;
   const rows=await pdfToLines(pdf);return rows.map(r=>r.text).join('\n')}
 function ctrDate(d,m,y){y=+y;if(y<100)y+=2000;d=+d;m=+m;if(!(d>=1&&d<=31&&m>=1&&m<=12&&y>=1990&&y<=2100))return '';return y+'-'+pad(m)+'-'+pad(d)}
 const CTR_D='(\\d{1,2})\\s?[.\\/]\\s?(\\d{1,2})\\s?[.\\/]\\s?(\\d{4}|\\d{2})';
@@ -2601,7 +2601,7 @@ function dupFind(){const out=[],seen=new Set(),add=(k,x,why,label)=>{if(seen.has
   const byR={};(S.repairs||[]).forEach(x=>{const k=x.propertyId+'|'+(x.unitId||'')+'|'+x.date+'|'+nkey(x.title);if(byR[k])add('repairs',x,'doppelt',x.title);else byR[k]=x});
   const byN={};(S.notes||[]).forEach(x=>{const k=nkey(x.title)+'|'+nkey(x.text||'').slice(0,80);if(byN[k])add('notes',x,'doppelt',x.title);else byN[k]=x});
   return out}
-const ONE_FIX=['spkzj6yy','qib90q32'];/* Klima-Wartung Medulin: vom Nutzer gelöscht, kam durch den Abgleich zurück */
+const ONE_FIX=['spkzj6yy','qib90q32'];/* Wartungs-Erinnerung: vom Nutzer gelöscht, kam durch den Abgleich zurück */
 function dupDlg(auto){const L=dupFind();(S.fixcosts||[]).filter(f=>ONE_FIX.includes(f.id)&&!L.some(x=>x.id===f.id)).forEach(f=>L.push({k:'fixcosts',id:f.id,why:'von dir gelöscht, kam durch den Abgleich zurück',label:(propOf(f.propertyId)||{}).name+': '+f.title}));
   if(!L.length){if(!auto)toast('Nichts Doppeltes gefunden.');return false}
   const NM={devices:'Gekaufte Geräte',fixcosts:'Fixkosten',meterDevs:'Zähler',plans:'Modernisierung',repairs:'Reparaturen',notes:'Notizen'};
@@ -2896,7 +2896,7 @@ async function pushTest2(){toast('Test läuft …');try{let j=await bkApi('/push
   catch(e){toast('Fehler bei „'+((e&&e.message)||e)+'“ – schick mir bitte einen Screenshot davon.',9000)}}
 setTimeout(()=>{if(window.Notification&&Notification.permission==='granted')pushResub(false).then(()=>{localStorage.removeItem('djc-remh');remSync(true)}).catch(()=>{})},4000);
 
-/* ===== 1.23.0: Firma – Steuer geschätzt, noch zurücklegen, Ergebnis nach Steuern (nur Denis, Einzelveranlagung) ===== */
+/* ===== 1.23.0: Firma – Steuer geschätzt, noch zurücklegen, Ergebnis nach Steuern (Einzelveranlagung) ===== */
 function estTarif(x){x=Math.floor(Math.max(0,x));if(x<=12348)return 0;if(x<=17799){const y=(x-12348)/1e4;return Math.floor((914.51*y+1400)*y)}
   if(x<=69878){const z=(x-17799)/1e4;return Math.floor((173.10*z+2397)*z+1034.87)}if(x<=277825)return Math.floor(.42*x-11135.63);return Math.floor(.45*x-19470.38)}
 const GEW_HEBE=4.6;/* Frankfurt am Main, 460 % */
@@ -2955,7 +2955,7 @@ function fTaxDlg(){const y=+fq().slice(0,4),X=firmaTax(y),R=(a,b,c,cls)=>'<div c
     +'</div>'
     +(X.paidL.length?'<h4 class="mgh">Als Steuer-Vorauszahlung erkannt</h4><div class="elist kvs">'+X.paidL.sort((a,b)=>b.date.localeCompare(a.date)).map(_row).join('')+'</div>':'')
     +(X.fa.length?'<p class="hint">'+X.fa.length+' Zahlungen ans Finanzamt ohne erkennbare Steuerart zählen als Umsatzsteuer, also als normale Ausgabe.</p>':'')
-    +'<p class="hint">Krankenversicherung und Altersvorsorge vom Firmenkonto sind hier schon abgezogen. Für die Gewerbesteuer zählen sie eigentlich nicht, die Schätzung ist dann etwas zu niedrig. Kirchensteuer und Einkommen von Helena sind nicht eingerechnet.</p>';
+    +'<p class="hint">Krankenversicherung und Altersvorsorge vom Firmenkonto sind hier schon abgezogen. Für die Gewerbesteuer zählen sie eigentlich nicht, die Schätzung ist dann etwas zu niedrig. Kirchensteuer und Einkommen des Ehepartners sind nicht eingerechnet.</p>';
   modal(h+'<div class="mact"><button class="primary" data-act="close">Fertig</button></div>')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="fTax"]');if(b)fTaxDlg()});
 
@@ -3368,7 +3368,7 @@ let aiOff=false;
 const COST_OK=['muell','komunal','wasser','strom','gas','pricuva','heizung','internet'];
 async function ctrPages(file){try{const n=(file.name||'').toLowerCase(),out=[];const shot=c=>c.toDataURL('image/jpeg',.7).split(',')[1];
   if(/^image\//.test(file.type)){const b=await createImageBitmap(file),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return [shot(c)]}
-  if(!(/pdf/.test(file.type)||/\.pdf$/.test(n)))return [];const L=await loadPdfjs(),pdf=await L.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  if(!(/pdf/.test(file.type)||/\.pdf$/.test(n)))return [];const L=await loadPdfjs(),pdf=await L.getDocument({isEvalSupported:false,data:new Uint8Array(await file.arrayBuffer())}).promise;
   for(let i=1;i<=Math.min(pdf.numPages,6);i++){const pg=await pdf.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2,1500/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(shot(c))}return out}catch(e){return []}}
 async function ctrParseAI(text,file){let scan=String(text||'').trim().length<200;
   let ocr=false;if(scan&&file){try{const t2=await ocrText(file);if(t2&&t2.trim().length>=200){text=t2;scan=false;ocr=true}}catch(e){}}
@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.3';
+const APP_VER='1.46.4';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
