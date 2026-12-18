@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.2';
+const APP_VER='1.46.3';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3551,7 +3551,7 @@ function areaMonth(k){ui.am=ui.am||{};const off=ui.am[k]==null?-1:ui.am[k];const
   const row=t=>'<button class="erow ebtn amtx" data-act="tx" data-id="'+t.id+'"><span><b>'+esc(t.name||'Buchung')+'</b><small>'+esc(sub(t))+'</small></span><span class="num '+(t.amount<0?'neg':'pos')+'">'+(t.amount<0?'−':'+')+eur(Math.abs(t.amount))+'</span></button>';
   return '<section class="card amon"><div class="h2row"><h3>'+esc(monthLabel(m))+'</h3><div class="mbar sm"><button class="ic" data-act="amPrev" data-k="'+k+'" aria-label="Vorheriger Monat">‹</button><button class="ic" data-act="amNext" data-k="'+k+'" aria-label="Nächster Monat"'+(off>=0?' disabled':'')+'>›</button></div></div>'
    +'<div class="amsum"><div><small>Einnahmen</small><b class="num pos">+'+eur(Math.round(si))+'</b></div><div><small>Ausgaben</small><b class="num neg">−'+eur(Math.round(Math.abs(so)))+'</b></div><div><small>Ergebnis</small><b class="num">'+eur(Math.round(si+so))+'</b></div></div>'
-   +(L.length?'<details class="amd" open><summary>Einnahmen ('+I.length+')</summary><div class="elist kvs">'+(I.map(row).join('')||'<p class="hint">Keine.</p>')+'</div></details><details class="amd"><summary>Ausgaben ('+O.length+')</summary><div class="elist kvs">'+(O.map(row).join('')||'<p class="hint">Keine.</p>')+'</div></details>':'<p class="hint">In diesem Monat keine Buchungen.</p>')+'</section>'}
+   +(L.length?'<details class="amd" data-amk="'+k+'-i"'+((ui.amOpen||{})[k+'-i']?' open':'')+'><summary>Einnahmen ('+I.length+')</summary><div class="elist kvs">'+(I.map(row).join('')||'<p class="hint">Keine.</p>')+'</div></details><details class="amd" data-amk="'+k+'-o"'+((ui.amOpen||{})[k+'-o']?' open':'')+'><summary>Ausgaben ('+O.length+')</summary><div class="elist kvs">'+(O.map(row).join('')||'<p class="hint">Keine.</p>')+'</div></details>':'<p class="hint">In diesem Monat keine Buchungen.</p>')+'</section>'}
 function areaHead(k,label){const A=areaAccs(k);if(!A.length)return '';
   return '<section class="card ahead"><small class="alab">'+label+'</small>'+A.map((a,i)=>{const v=accValue(a)||{};return '<a class="aacc" href="#konten"><i style="background:'+AREA_COL[(k==='immo'?0:k==='firma'?1:2)+i*2%6]+'"></i><span><b>'+esc(a.name)+'</b><small>'+(v.date?'Stand '+dfmt(v.date):'noch kein Stand')+'</small></span><b class="num">'+eur(Math.round(v.value||0))+'</b></a>'}).join('')
    +'<div class="wchart">'+areaChart(k)+'</div></section>'}
@@ -3559,7 +3559,8 @@ function vPrivat(){const A=areaAccs('privat');
   return '<div class="h2row"><h2>Privat</h2><a class="small lnk" href="#konten">Alle Konten ›</a></div>'
    +(A.length?areaHead('privat','Private Konten')+areaMonth('privat'):'<div class="empty">Noch kein privates Konto. Unter <a class="lnk" href="#konten">Konten</a> ein Konto öffnen, „Bearbeiten“ tippen und den Bereich auf „Privat“ stellen.</div>')}
 {const _vim=vImmo;vImmo=function(){const h=_vim.apply(this,arguments);if((ui.immo||'miete')!=='miete'||!areaAccs('immo').length)return h;
-  const P=areaHead('immo','Mieteinnahmen-Konto')+areaMonth('immo'),i=h.indexOf('<div class="mbar">');return i>0?h.slice(0,i)+P+h.slice(i):h+P}}
+  let o=h;const i=o.indexOf('<div class="mbar">');const H=areaHead('immo','Mieteinnahmen-Konto'),M=areaMonth('immo');o=i>0?o.slice(0,i)+H+o.slice(i):o+H;
+  const hs=o.indexOf('<section class="hero" data-act="nettoDlg"'),he=hs>0?o.indexOf('</section>',hs):-1;return he>0?o.slice(0,he+10)+M+o.slice(he+10):o+M}}
 {const _vfi=vFirma;vFirma=function(){const h=_vfi.apply(this,arguments);if(!areaAccs('firma').length)return h;const c=areaHead('firma','Firmenkonto');
   const i=h.indexOf('</div>');return i>0&&h.slice(0,i).includes('<h2')?h.slice(0,i+6)+c+h.slice(i+6):c+h}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="amPrev"],[data-act="amNext"]');if(!b)return;e.preventDefault();e.stopPropagation();ui.am=ui.am||{};const k=b.dataset.k,o=ui.am[k]==null?-1:ui.am[k];ui.am[k]=b.dataset.act==='amPrev'?o-1:Math.min(0,o+1);saveUi();render()},true);
@@ -3801,3 +3802,6 @@ function blDedupe(){const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma')
 function chartW(){if(window.innerWidth<900)return 320;return ui.chW||560}
 {const _r=render;render=function(){const r=_r.apply(this,arguments);if(window.innerWidth>=900)requestAnimationFrame(()=>{const c=document.querySelector('svg.ychart,svg.chart');if(!c)return;const w=Math.round(c.getBoundingClientRect().width);if(w>200&&Math.abs(w-(ui.chW||560))>30){ui.chW=Math.min(1000,w);try{_r()}catch(e){}}});return r}}
 window.addEventListener('resize',()=>{clearTimeout(ui.chT);ui.chT=setTimeout(()=>{if(window.innerWidth>=900){ui.chW=0;try{if(S&&!locked)render()}catch(e){}}},250)});
+
+/* 1.46.3: Einnahmen/Ausgaben-Listen beim App-Start zu, auf/zu wird nur bis zum Schließen der App gemerkt */
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.amd[data-amk]'))return;ui.amOpen=ui.amOpen||{};ui.amOpen[d.dataset.amk]=d.open},true);
