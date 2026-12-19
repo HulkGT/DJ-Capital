@@ -3430,7 +3430,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.4';
+const APP_VER='1.46.5';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3455,7 +3455,7 @@ function yearChart(ser,total,opt){ser=opt&&opt.ser||worthSeries(1);const T=today
   const M=['J','F','M','A','M','J','J','A','S','O','N','D'];let grid='';
   for(let m=0;m<12;m++){const x=X(Yr+'-'+String(m+1).padStart(2,'0')+'-01'),xm=X(Yr+'-'+String(m+1).padStart(2,'0')+'-15');const past=Date.parse(Yr+'-'+String(m+1).padStart(2,'0')+'-01')<=Date.parse(T);
     grid+=(m?'<line x1="'+x.toFixed(1)+'" y1="'+top+'" x2="'+x.toFixed(1)+'" y2="'+(H-bot)+'" stroke="var(--line)" stroke-width=".6" opacity=".55"/>':'')+'<text x="'+xm.toFixed(1)+'" y="'+(H-6)+'" class="ct" text-anchor="middle"'+(past?'':' opacity=".4"')+'>'+M[m]+'</text>'}
-  const lx=W-R-56,lbl=(up?'+':'−')+kfmt(Math.abs(diff)).replace('−','')+' € · '+(up?'+':'−')+Math.abs(pct).toFixed(1).replace('.',',')+' %';
+  const TW=WIDE?66:56,lx=W-R-TW,lbl=(up?'+':'−')+kfmt(Math.abs(diff)).replace('−','')+' € · '+(up?'+':'−')+Math.abs(pct).toFixed(1).replace('.',',')+' %';
   return '<svg class="chart ychart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Vermögen '+Yr+': '+(up?'über':'unter')+' dem Stand vom Jahresbeginn"><defs>'
    +'<clipPath id="yc-up"><rect x="0" y="0" width="'+W+'" height="'+by.toFixed(1)+'"/></clipPath><clipPath id="yc-dn"><rect x="0" y="'+by.toFixed(1)+'" width="'+W+'" height="'+(H-by).toFixed(1)+'"/></clipPath>'
    +'<linearGradient id="yg-up" gradientUnits="userSpaceOnUse" x1="0" y1="'+top+'" x2="0" y2="'+by.toFixed(1)+'"><stop offset="0" stop-color="var(--good)" stop-opacity=".42"/><stop offset="1" stop-color="var(--good)" stop-opacity=".02"/></linearGradient>'
@@ -3469,7 +3469,7 @@ function yearChart(ser,total,opt){ser=opt&&opt.ser||worthSeries(1);const T=today
    +['up','dn'].map(k=>'<g clip-path="url(#yc-'+k+')"><polyline points="'+line+'" fill="none" stroke="var(--'+(k==='up'?'good':'bad')+')" stroke-width="5" opacity=".35" filter="url(#yglow)"/><polyline points="'+line+'" fill="none" stroke="var(--'+(k==='up'?'good':'bad')+')" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>').join('')
    +((window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)?'':'<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="9" fill="'+col+'" opacity=".18"><animate attributeName="r" values="6;12;6" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".3;0;.3" dur="2.4s" repeatCount="indefinite"/></circle>')
    +'<circle cx="'+last[0].toFixed(1)+'" cy="'+last[1].toFixed(1)+'" r="4.5" fill="'+col+'" stroke="var(--surface)" stroke-width="2"/>'
-   +'<g transform="translate('+lx.toFixed(1)+',6)"><rect x="-56" y="0" width="112" height="19" rx="9.5" fill="'+col+'" opacity=".16"/><text x="0" y="13.5" text-anchor="middle" class="ct ytag" fill="'+col+'" style="fill:'+col+'">'+esc(lbl)+'</text></g>'
+   +'<g transform="translate('+lx.toFixed(1)+',6)"><rect x="-'+TW+'" y="0" width="'+2*TW+'" height="19" rx="9.5" fill="'+col+'" opacity=".16"/><text x="0" y="13.5" text-anchor="middle" class="ct ytag" fill="'+col+'" style="fill:'+col+'">'+esc(lbl)+'</text></g>'
    +'</svg>'}
 
 /* 1.38.0: Konten-Ansicht – eine Linie pro Konto plus weiße Gesamtlinie, laufendes Jahr */
