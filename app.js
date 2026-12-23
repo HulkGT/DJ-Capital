@@ -2908,7 +2908,10 @@ function taxKind(t){const h=nrm((t.name||'')+' '+(t.purpose||''));
   if(/gewerbe ?steuer|\bgewst\b/.test(h))return 'gew';
   if(/einkommen ?steuer|eink\.? ?st|\best\b|solidarit|kirchen ?steuer/.test(h))return 'est';
   if(/finanzamt/.test(h))return 'fa';return ''}
-function taxYearOf(t){const m=String((t.purpose||'')+' '+(t.name||'')).match(/\b(20[2-3]\d)\b/);return m?+m[1]:+t.date.slice(0,4)}
+/* Steuerjahr aus dem Text. Datumsangaben (12.03.2025) zählen nicht als Steuerjahr, „2.VJ.25“ schon. 0 = nichts gefunden */
+function taxYearTxt(t){const s=String((t.purpose||'')+' '+(t.name||'')).replace(/\b\d{1,2}\.\d{1,2}\.(20)?\d\d\b/g,' ').replace(/\b20\d\d-\d\d-\d\d\b/g,' ');
+  let m=s.match(/\b(20[2-3]\d)\b/);if(m)return +m[1];m=s.match(/(?:vj|viertelj[a-zä]*|quartal|q[1-4])[ .\/]{0,3}([23]\d)\b/i);return m?2000+ +m[1]:0}
+function taxYearOf(t){return taxYearTxt(t)||+t.date.slice(0,4)}
 function firmaTax(y){const T=todayISO(),cy=+T.slice(0,4);
   const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id));
   const L=S.txs.filter(t=>(ids.has(t.accountId)||t.biz)&&t.date.startsWith(String(y))&&t.type!=='ignore'&&t.type!=='loan');
@@ -3433,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.48.0';
+const APP_VER='1.48.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3860,7 +3863,9 @@ function taxPrevOpen(y){const cy=+todayISO().slice(0,4),d=fyData(y),X=firmaTax(y
   const tarif=x=>J?2*estTarif(x/2):estTarif(x),rb=zv+(X.kg||0),est0=Math.round(X.kg&&rb>0?zv*tarif(rb)/rb:tarif(zv));
   const mess=Math.floor(Math.max(0,G-24500)/100)*100*.035,gew=d.gewst!=null?d.gewst:Math.round(mess*GEW_HEBE),est=est0-Math.min(Math.round(mess*4),est0,gew);
   const sf=J?40700:20350,soli=est>sf?Math.round(Math.min(est*.055,(est-sf)*.119)):0;
-  return {y,G,tax:est+soli+gew,paid:X.paid,rest:est+soli+gew-X.paid}}
+  /* Zahlungen ohne Jahresangabe können auch für ältere Jahre sein, darum hier nicht anrechnen */
+  const paid=-X.paidL.filter(t=>taxYearTxt(t)===y).reduce((a,t)=>a+t.amount,0),unk=X.paid-paid;
+  return {y,G,gew,est:est+soli,tax:est+soli+gew,paid,unk,rest:est+soli+gew-paid}}
 function vatOpen(){const m=vatMode();if(m==='off')return null;const T=todayISO(),y=+T.slice(0,4),mo=+T.slice(5,7),len=m==='m'?1:3,sm=Math.floor((mo-1)/len)*len+1;
   const iso=(yy,mm)=>{while(mm<1){mm+=12;yy--}return yy+'-'+String(mm).padStart(2,'0')+'-01'},cur=iso(y,sm),prev=iso(y,sm-len);
   const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id)),F=S.txs.filter(t=>ids.has(t.accountId)&&t.type!=='ignore'&&t.type!=='loan');
@@ -3871,17 +3876,21 @@ function freeCalc(){const cash=accTotal(),cy=+todayISO().slice(0,4),X=firmaTax(c
   /* laufendes Jahr: nur der Anteil bis heute. Anfang des Jahres ist die Hochrechnung zu wild, dann gilt der Steuersatz des Vorjahres */
   const L=PL.find(p=>p.y===cy-1&&p.G>0),now=!X.f||X.gew0<=0?0:X.f<.25&&L?X.gew0*L.tax/L.G:X.tax*X.f,nr=now-(X.paid||0);
   if(nr>0)R.push(['Steuer '+cy,nr,'Einkommen- und Gewerbesteuer auf den Gewinn bis heute, geschätzt, minus schon gezahlt']);
-  for(const P of PL)if(P.rest>0)R.push(['Steuer '+P.y,P.rest,'geschätzt aus dem Gewinn '+P.y+', bis der Bescheid da ist']);
+  const e0=v=>eur(Math.round(v));
+  for(const P of PL){const part=P.gew!=null?'Gewerbesteuer '+e0(P.gew)+', Einkommensteuer '+e0(P.est):'Steuer '+e0(P.tax);
+    R.push(['Steuer '+P.y,Math.max(0,P.rest),'geschätzt aus '+e0(P.G)+' Gewinn: '+part+(P.paid>0?'. Schon gezahlt: '+e0(P.paid):'')+(P.unk>0.5?'. Nicht angerechnet, weil das Jahr im Text fehlt: '+e0(P.unk):'')])}
+  if(X.f&&taxSet().land!=='hr'&&!PL.some(p=>p.y===cy-1)&&!(((S.firmaYears||{})[cy-1]||{}).est!=null))R.push(['Steuer '+(cy-1),0,'Zahlen fehlen noch. Am PC unter Firma auf „Ordner einlesen“ klicken.']);
   if(V&&V.vat>0)R.push(['Umsatzsteuer',V.vat,'19 % aus den Firmeneinnahmen seit '+dfmt(V.from)+', Vorsteuer nicht abgezogen']);
   const U=immoOn()?S.units.filter(u=>+u.deposit>0&&u.tenant):[],dep=U.reduce((a,u)=>a+(+u.deposit),0);
-  if(dep>0)R.push(['Kautionen',dep,U.length===1?'gehört deinem Mieter':U.length+' Mieter, beim Auszug zurückzuzahlen']);
+  if(dep>0){const by=S.props.map(p=>[p.name,U.filter(u=>u.propertyId===p.id).reduce((a,u)=>a+(+u.deposit),0)]).filter(x=>x[1]>0);
+    R.push(['Kautionen',dep,by.length>1?by.map(x=>esc(x[0])+' '+e0(x[1])).join(', '):U.length===1?'gehört deinem Mieter':U.length+' Mieter, beim Auszug zurückzuzahlen'])}
   const off=R.reduce((a,r)=>a+r[1],0);return {cash,R,off,free:cash-off,V}}
 const near=v=>Math.round(v/100)*100;
-function freeHero(){let F;try{F=freeCalc()}catch(e){return ''}if(!F.R.length)return '';
+function freeHero(){let F;try{F=freeCalc()}catch(e){return ''}if(!(F.off>0))return '';
   return '<button class="freeb" data-act="freeInfo"><span>Davon frei verfügbar</span><b class="num'+(F.free<0?' neg':'')+'">ca. '+eur(near(F.free))+'</b><i aria-hidden="true">›</i></button>'}
 function freeDlg(){const F=freeCalc(),row=(a,b,c,k)=>'<div class="erow"'+(k||'')+'><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num">'+b+'</span></div>',m=vatMode();
   modal('<div class="mhead"><div><h3>Frei verfügbar</h3><small>Was dir nach Abzügen wirklich bleibt</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><div class="elist kvs">'
-   +row('Auf allen Konten',eur(Math.round(F.cash)),'')+F.R.map(r=>row('− '+r[0],'−'+eur(Math.round(r[1])),r[2])).join('')
+   +row('Auf allen Konten',eur(Math.round(F.cash)),'')+F.R.map(r=>row('− '+r[0],(r[1]>0?'−':'')+eur(Math.round(r[1])),r[2])).join('')
    +row('= Frei verfügbar','<b>ca. '+eur(near(F.free))+'</b>','',' style="border-top:2px solid var(--line)"')+'</div>'
    +'<label>Umsatzsteuer-Voranmeldung<select id="f-vat"><option value="q"'+sel(m==='q')+'>jedes Quartal</option><option value="m"'+sel(m==='m')+'>jeden Monat</option><option value="off"'+sel(m==='off')+'>keine Umsatzsteuer</option></select></label>'
    +'<p class="hint">Die Steuern sind geschätzt, der Bescheid kann abweichen. Deine Rücklagen für Reparaturen sind nicht abgezogen, weil das Geld dir gehört. Keine Steuerberatung.</p>'
