@@ -3433,7 +3433,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.47.1';
+const APP_VER='1.47.2';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3759,11 +3759,12 @@ async function blRead(h,quiet){ui.blBusy=true;try{const fh=await h.getFileHandle
   finally{ui.blBusy=false;render()}}
 async function blCheck(auto){if(!blOK())return;const h=await blGetH();ui.blH=!!h;if(!h)return;let p='prompt';try{p=await h.queryPermission({mode:'read'});if(p!=='granted'&&!auto)p=await h.requestPermission({mode:'read'})}catch(e){}
   ui.blPerm=p;if(p==='granted')await blRead(h,auto);else render()}
+function blYears(){const k=Object.keys(S.firmaYears||{}).sort();return k.length?' Vorjahre in der App: '+esc(k.join(', '))+'.':''}
 function blCard(d0,d1){const T=S.txs.filter(t=>t.biz&&t.type!=='ignore'&&t.date>=d0&&t.date<=d1).sort((a,b)=>b.date.localeCompare(a.date)),last=S.settings.blLast;
   let st;if(!blOK())st='<p class="hint">Belege aus deinem Ordner Firma werden am PC eingelesen und kommen per Sync aufs Handy.'+(last?' Zuletzt am '+dfmt(new Date(last.at).toISOString().slice(0,10))+'.':'')+'</p>';
-  else if(!ui.blH)st='<p class="hint">Einmal am PC einrichten: Ordner <b>Downloads › DJ-Capital-Belege</b> wählen. Fragt der Browser, „Bei jedem Besuch erlauben“ antippen. Danach liest die App neue Belege beim Öffnen selbst ein.</p><button class="primary small" data-act="blPick">Belege-Ordner verbinden</button>';
-  else if(ui.blPerm!=='granted')st='<p class="hint">Der Browser möchte einmal bestätigt haben, dass die App den Belege-Ordner lesen darf.</p><button class="primary small" data-act="blGo">Belege einlesen</button>';
-  else st='<p class="hint">'+(ui.blBusy?'Lese Belege …':last?'Zuletzt eingelesen am '+dfmt(new Date(last.at).toISOString().slice(0,10))+(last.upd?', Abgleich vom '+dfmt(String(last.upd).slice(0,10)):'')+'.':'Verbunden.')+'</p><button class="small" data-act="blGo">Jetzt einlesen</button> <button class="small link" data-act="blPick">Anderen Ordner wählen</button>';
+  else if(!ui.blH)st='<p class="hint">Einmal am PC einrichten: Ordner <b>Downloads › DJ-Capital-Belege</b> wählen. Fragt der Browser, „Bei jedem Besuch erlauben“ antippen. Danach liest die App neue Firmenausgaben und die Zahlen der Vorjahre beim Öffnen selbst ein.</p><button class="primary small" data-act="blPick">Ordner verbinden</button>';
+  else if(ui.blPerm!=='granted')st='<p class="hint">Der Browser möchte einmal bestätigt haben, dass die App den Ordner <b>DJ-Capital-Belege</b> lesen darf. Daraus kommen die privat bezahlten Ausgaben und die Zahlen der Vorjahre.</p><button class="primary small" data-act="blGo">Ordner einlesen</button>';
+  else st='<p class="hint">'+(ui.blBusy?'Lese Ordner …':last?'Zuletzt eingelesen am '+dfmt(new Date(last.at).toISOString().slice(0,10))+(last.upd?', Abgleich vom '+dfmt(String(last.upd).slice(0,10)):'')+'.':'Verbunden.')+blYears()+'</p><button class="small" data-act="blGo">Ordner einlesen</button> <button class="small link" data-act="blPick">Anderen Ordner wählen</button>';
   if(ui.blMsg)st+='<p class="hint" style="color:var(--warn)">'+esc(ui.blMsg)+'</p>';
   const sum=-T.reduce((s,t)=>s+t.amount,0),ch=T.filter(t=>t.chk).length;
   return '<section class="card blcard"><div class="h2row"><h3>Privat bezahlte Firmenausgaben</h3>'+(T.length?'<b class="num neg">−'+eur(Math.round(sum))+'</b>':'')+'</div>'
@@ -3835,11 +3836,13 @@ function firmaYearsChart(){const F=S.firmaYears||{},cy=+todayISO().slice(0,4),ks
    +'<line x1="'+L+'" y1="'+(H-bot)+'" x2="'+(W-R)+'" y2="'+(H-bot)+'" stroke="var(--muted)" opacity=".4"/>'+g+'</svg>'}
 {const _ah=areaHead;areaHead=function(k,label){const h=_ah.apply(this,arguments);if(k!=='firma'||!h)return h;
   const i=h.indexOf('<div class="wchart">'),j=h.lastIndexOf('</div></section>');if(i<0||j<i)return h;
-  return h.slice(0,i)+'<div class="wchart fyc" data-act="fyChart" role="button" tabindex="0" aria-label="Diagramm umschalten">'+(ui.fyc?firmaYearsChart():areaChart(k))+'</div><small class="fych">'+(ui.fyc?'Gewinn pro Jahr, '+todayISO().slice(0,4)+'* bis heute, nicht hochgerechnet. Antippen: laufendes Jahr':'Antippen: Gewinn der letzten Jahre')+'</small>'+h.slice(j)}}
+  return h.slice(0,i)+'<div class="wchart fyc" data-act="fyChart" role="button" tabindex="0" aria-label="Diagramm umschalten">'+(ui.fyc?firmaYearsChart():areaChart(k))+'</div><div class="fyseg" role="group" aria-label="Zeitraum im Diagramm"><button data-act="fyChart" data-v="0" aria-pressed="'+!ui.fyc+'"'+(ui.fyc?'':' class="on"')+'>'+todayISO().slice(0,4)+'</button><button data-act="fyChart" data-v="1" aria-pressed="'+!!ui.fyc+'"'+(ui.fyc?' class="on"':'')+'>Alle Jahre</button></div>'+(ui.fyc?'<small class="fych">Gewinn pro Jahr. '+todayISO().slice(0,4)+'* bis heute, nicht hochgerechnet.</small>':'')+h.slice(j)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="fyChart"],[data-act="fyInfo"]');if(!b)return;e.preventDefault();e.stopPropagation();
-  if(b.dataset.act==='fyChart'){ui.fyc=!ui.fyc;render()}else fyInfoDlg(+b.dataset.v)},true);
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.dataset&&e.target.dataset.act==='fyChart'){e.preventDefault();ui.fyc=!ui.fyc;render()}});
+  if(b.dataset.act==='fyChart'){ui.fyc=b.dataset.v==null?!ui.fyc:b.dataset.v==='1';render()}else fyInfoDlg(+b.dataset.v)},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.dataset&&e.target.dataset.act==='fyChart'&&e.target.tagName!=='BUTTON'){e.preventDefault();ui.fyc=!ui.fyc;render()}});
 /* firma-jahre.json aus dem Belege-Ordner mit einlesen */
 {const _br=blRead;blRead=async function(h,quiet){try{const fh=await h.getFileHandle('firma-jahre.json'),j=JSON.parse(await(await fh.getFile()).text());
   if(j&&j.years){const old=JSON.stringify(S.firmaYears||{});S.firmaYears=Object.assign({},S.firmaYears||{},j.years);if(j.from)S.settings.fyFrom=j.from;if(JSON.stringify(S.firmaYears)!==old){save();if(!quiet)toast('Firmenzahlen der Vorjahre übernommen.')}}}catch(e){}
   return _br.apply(this,arguments)}}
+
+I18N.push(['Alle Jahre','All years','Sve godine'],['Ordner einlesen','Read folder','Učitaj mapu'],['Ordner verbinden','Connect folder','Poveži mapu']);
