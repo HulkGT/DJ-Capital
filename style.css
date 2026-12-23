@@ -666,3 +666,6 @@ html.dark .aacc{background:#1f2533;border-color:#2b3242}
 
 /* 1.46.5: Diagramm-Beschriftung auf dem PC einen Tick groesser (Handy bleibt) */
 @media (min-width:900px){.chart .ct{font-size:12px}.ychart .ytag{font-size:12px}}
+
+/* 1.47.0 Firma-Jahre */
+.wchart.fyc{cursor:pointer}.fych{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:2px}

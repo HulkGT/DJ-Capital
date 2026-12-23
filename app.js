@@ -2696,7 +2696,7 @@ var ACC_MON={};
   const g=box.querySelector('#f-val');if(g){const grid=g.closest('.grid2'),btn=box.querySelector('[data-act="addVal"]');const d=document.createElement('details');d.className='rhelp';d.innerHTML='<summary>Neuen Kontostand eintragen</summary>';grid.before(d);d.append(grid,btn);d.style.display='flex';d.style.flexDirection='column';d.style.gap='10px'}}}
 
 /* Firma */
-function fq(){const T=todayISO();return ui.fq||(T.slice(0,4)+'-Q'+(Math.floor((+T.slice(5,7)-1)/3)+1))}
+function fq(){const T=todayISO(),cq=T.slice(0,4)+'-Q'+(Math.floor((+T.slice(5,7)-1)/3)+1),q=ui.fq||cq;/* 1.47.0: vergangene Jahre ohne Quartale */return +q.slice(0,4)<+T.slice(0,4)?q.slice(0,4)+'-J':q}
 function qRange(q){const y=q.slice(0,4);if(q.slice(5)==='J')return [y+'-01-01',y+'-12-31'];const n=+q.slice(6),m0=(n-1)*3+1;return [y+'-'+pad(m0)+'-01',y+'-'+pad(m0+2)+'-31']}
 function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==='J',n=YR?0:+q.slice(6),PL=YR?'im Jahr '+y:'Q'+n;
   const FA=S.accounts.filter(a=>accArea(a)==='firma'),ids=new Set(FA.map(a=>a.id));
@@ -2704,7 +2704,7 @@ function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==
   const isUms=t=>t.amount>0&&(t.type==='open'?isFirmaInc(t):t.type==='income'&&t.category==='Firma');
   const inc=L.filter(isUms).reduce((s,t)=>s+t.amount,0),other=L.filter(t=>t.amount>0&&!isUms(t)).reduce((s,t)=>s+t.amount,0),out=-L.filter(t=>t.amount<0).reduce((s,t)=>s+t.amount,0),DUP=txDupPairs();
   const qs='<div class="mbar"><button class="ic" data-act="fqStep" data-v="-4" aria-label="Vorjahr">‹</button><strong>'+y+'</strong><button class="ic" data-act="fqStep" data-v="4" aria-label="Nächstes Jahr">›</button></div>'
-    +'<div class="qseg">'+[1,2,3,4].map(i=>'<button data-act="fqSet" data-v="'+y+'-Q'+i+'"'+(i===n?' class="on" aria-pressed="true"':'')+'>Q'+i+'</button>').join('')+'<button data-act="fqSet" data-v="'+y+'-J"'+(YR?' class="on" aria-pressed="true"':'')+'>Jahr</button></div>';
+    +(y<+todayISO().slice(0,4)?'':'<div class="qseg">'+[1,2,3,4].map(i=>'<button data-act="fqSet" data-v="'+y+'-Q'+i+'"'+(i===n?' class="on" aria-pressed="true"':'')+'>Q'+i+'</button>').join('')+'<button data-act="fqSet" data-v="'+y+'-J"'+(YR?' class="on" aria-pressed="true"':'')+'>Jahr</button></div>');
   const acc=FA.length?'<div class="list">'+FA.map(a=>{const v=accValue(a);return '<button class="item bk" style="'+bankStyle(a)[1]+'" data-act="acc" data-id="'+a.id+'"><span class="blg" style="'+bankStyle(a)[2]+'">'+bankStyle(a)[0]+'</span><span class="it"><strong>'+esc(a.name)+'</strong><small>'+(v?'Stand '+dfmt(v.date)+(v.pend?' · inkl. '+eur(v.pend)+' von Hand, Bank hat noch nicht bestätigt':''):'Noch kein Stand')+' · Monate antippen für Umsätze</small></span><span class="ir"><span class="num big">'+eur(v?v.value:0)+'</span></span></button>'}).join('')+'</div>'
     :'<div class="empty">Noch kein Firmenkonto. Öffne unter <a class="lnk" href="#konten">Konten</a> dein Geschäftskonto, tippe auf Bearbeiten und stelle den Bereich auf „Firma“.</div>';
   /* Ausgangsrechnungen: nur Nummer, Datum, Betrag – keine Kundennamen */
@@ -2715,13 +2715,13 @@ function vFirma(){const q=fq(),[d0,d1]=qRange(q),y=+q.slice(0,4),YR=q.slice(5)==
   const inBox=(B.length?'<h4 class="mgh">Aus Gmail</h4><div class="elist kvs">'+B.map(b=>'<div class="erow"><span><b>'+esc(b.payee||'Rechnung')+'</b><small>'+(b.status==='paid'?'bezahlt':b.status==='open'?'offen':'erledigt')+' · eingegangen '+dfmt((b.recv||'').slice(0,10))+' · in Drive unter Q'+(Math.floor((+(b.recv||d0).slice(5,7)-1)/3)+1)+' › '+MONTHS[+(b.recv||d0).slice(5,7)-1]+'</small></span><span class="num">'+(b.amount!=null?eur(b.amount):'–')+'</span></div>').join('')+'</div>':'')
     +(pay.length?'<h4 class="mgh">Bezahlt vom Firmenkonto</h4><div class="elist kvs">'+pay.map(t=>'<div class="erow"><span><b>'+esc(t.name||t.category||'Ausgabe')+'</b><small>'+dfmt(t.date)+(t.category?' · '+esc(t.category):'')+'</small></span><span class="num neg">'+eur(t.amount)+'</span></div>').join('')+'</div>':'');
   return '<div class="h2row"><h2>Firma</h2></div>'+qs
-    +'<section class="fsum"><button data-act="fList" data-v="inc"><span>'+(YR?'Umsatz '+y:'Einnahmen')+' ›</span><b class="num pos">'+eur(Math.round(inc))+'</b></button><button data-act="fList" data-v="out"><span>Ausgaben ›</span><b class="num neg">'+eur(Math.round(out))+'</b></button><button data-act="fList" data-v="res"><span>Ergebnis ›</span><b class="num">'+eur(Math.round(inc-out))+'</b></button></section>'+firmaTaxTiles(y)
+    +(fyData(y)?fyTiles(y):'<section class="fsum"><button data-act="fList" data-v="inc"><span>'+(YR?'Umsatz '+y:'Einnahmen')+' ›</span><b class="num pos">'+eur(Math.round(inc))+'</b></button><button data-act="fList" data-v="out"><span>Ausgaben ›</span><b class="num neg">'+eur(Math.round(out))+'</b></button><button data-act="fList" data-v="res"><span>Ergebnis ›</span><b class="num">'+eur(Math.round(inc-out))+'</b></button></section>'+firmaTaxTiles(y))
     +(other?'<p class="hint">Außerdem auf dem Firmenkonto eingegangen: <b class="num">'+eur(Math.round(other))+'</b> (Erstattungen von Finanzamt und Stadt, Krankenkasse). Das ist kein Umsatz und zählt oben nicht mit.</p>':'')+(DUP.length?'<div class="tip"><b>'+DUP.length+' Umsätze sind wohl doppelt</b> (gleicher Betrag, gleiche Rechnung, aus Bankabruf und Kontoauszug). <button class="small primary" data-act="txDup">Ansehen und entfernen</button></div>':'')+'<section class="group"><h3 class="gt">Firmenkonto</h3>'+acc+'</section>'
     +'<section class="card"><div class="h2row"><h3>Ausgangsrechnungen '+PL+'</h3><small>'+(outInv?L.filter(isUms).length+' bezahlt':'')+'</small></div>'+(outInv?'<div class="elist kvs">'+outInv+'</div>':'<p class="hint">Keine Zahlungseingänge '+(YR?'in diesem Jahr':'in diesem Quartal')+(FA.length?'':' (kein Firmenkonto zugeordnet)')+'.</p>')+'<p class="hint">An deine Excel-Liste gehen nur Rechnungsnummer, Datum und Betrag, keine Kundennamen. Offene Rechnungen stehen in der Excel-Rechnungsliste.</p></section>'
     +'<section class="card"><div class="h2row"><h3>Eingangsrechnungen '+PL+'</h3></div>'+(inBox||'<p class="hint">Keine Eingangsrechnungen '+(YR?'in diesem Jahr':'in diesem Quartal')+'.</p>')+'</section>'
     +'<section class="card"><h3>Ablage in Google Drive</h3><p class="hint">'+(mailOn()?'Rechnungen von <b>'+esc(firmaKw().join(', '))+'</b> legt dein Gmail-Skript als PDF in Google Drive ab: <b>Firma › Q1–Q4 › Monat</b>. Über Drive für Desktop landen sie auch auf deinem PC. Dafür einmal unter Mehr → Rechnungen das Skript neu erstellen.':'Verbinde zuerst unter Mehr → Rechnungen deine Gmail. Dann legt das Skript Firmen-Rechnungen automatisch in Google Drive unter Firma › Quartal › Monat ab.')+'</p><p class="hint">Deine eigenen Rechnungen (z. B. 1305.pdf) kopiert das Skript aus <b>Rechnungen allgemein</b> in den Monat, in dem sie bezahlt wurden (das Original bleibt liegen), z. B. am 14. Oktober bezahlt → <b>Q4 › Oktober</b>. '+((S.inv&&S.inv.url)?'Der Link zur Zahlungsliste ist hinterlegt.':'<span class="neg">Dafür braucht das Skript einmal den Excel-Link (Knopf „Excel-Link eintragen“).</span>')+'</p><div class="form"><button data-act="firmaKw">Absender ändern</button><button data-act="invUrl">'+((S.inv&&S.inv.url)?'Excel-Link ändern':'Excel-Link eintragen')+'</button>'+(mailOn()?'<button data-act="mailSetup">Skript neu erstellen</button>':'')+'</div></section>';
 }
-function fqStep(d){const q=fq();ui.fq=(+q.slice(0,4)+(d>0?1:-1))+q.slice(4);render()}
+function fqStep(d){const q=fq(),T=todayISO(),cy=+T.slice(0,4),ny=+q.slice(0,4)+(d>0?1:-1);ui.fq=ny<cy?ny+'-J':ny===cy?(T.slice(0,4)+'-Q'+(Math.floor((+T.slice(5,7)-1)/3)+1)):ny+'-J';render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='accMon'){accDetail(b.dataset.id,b.dataset.v);const x=$('#modal [data-act="accMon"].on');if(x)x.focus()}
   else if(a==='fqSet'){ui.fq=b.dataset.v;render()}
@@ -3433,7 +3433,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.6';
+const APP_VER='1.47.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3808,3 +3808,38 @@ window.addEventListener('resize',()=>{clearTimeout(ui.chT);ui.chT=setTimeout(()=
 
 /* 1.46.3: Einnahmen/Ausgaben-Listen beim App-Start zu, auf/zu wird nur bis zum Schließen der App gemerkt */
 document.addEventListener('toggle',e=>{const d=e.target;if(!d.matches||!d.matches('details.amd[data-amk]'))return;ui.amOpen=ui.amOpen||{};ui.amOpen[d.dataset.amk]=d.open},true);
+
+/* 1.47.0: Firma – Zahlen vergangener Jahre aus Gewinnermittlung und Steuerbescheid (Datei firma-jahre.json im Belege-Ordner)
+   und Diagramm zum Umschalten: laufendes Jahr ↔ Gewinn pro Jahr */
+function fyData(y){const F=S.firmaYears||{},d=F[y];return y<+todayISO().slice(0,4)&&d&&d.gewinn!=null?d:null}
+function fyTiles(y){const d=fyData(y),T=(l,v,c)=>'<button data-act="fyInfo" data-v="'+y+'"><span>'+l+'</span><b class="num '+(c||'')+'">'+(v==null?'–':eur(Math.round(v)))+'</b></button>';
+  return '<section class="fsum">'+T('Umsatz '+y,d.umsatz,'pos')+T('Ausgaben',d.ausgaben,'neg')+T('Gewinn',d.gewinn)+'</section>'
+   +'<section class="fsum ftax">'+T('Gewerbesteuer',d.gewst,'neg')+T('Einkommensteuer',d.est,'neg')+T('Gewinn nach Steuern',d.netto)+'</section>'
+   +'<p class="hint ftaxh">Zahlen aus '+esc(d.src||'deinen Unterlagen')+'. '+(d.umsatz==null?'Für dieses Jahr liegt nur der Steuerbescheid vor, darum fehlen Umsatz und Ausgaben. ':'')+(d.netto==null?'Der Einkommensteuerbescheid fehlt noch, darum kein Gewinn nach Steuern. ':'')+'<button class="small link" data-act="fyInfo" data-v="'+y+'">Wie gerechnet ›</button></p>'}
+function fyInfoDlg(y){const d=(S.firmaYears||{})[y]||{};modal('<div class="mhead"><div><h3>Firma '+y+'</h3><small>'+esc(d.src||'')+'</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div>'
+  +'<div class="elist kvs">'+[['Umsatz',d.umsatz,'Einnahmen ohne Umsatzsteuer'],['Ausgaben',d.ausgaben,'Umsatz minus Gewinn'],['Gewinn',d.gewinn,'steuerlicher Gewinn, so wie im Steuerbescheid'],['Gewerbesteuer',d.gewst,d.gewstNote||''],['Einkommensteuer',d.est,d.estNote||''],['Gewinn nach Steuern',d.netto,'Gewinn minus Gewerbesteuer und Einkommensteuer']].map(r=>'<div class="erow"><span><b>'+r[0]+'</b><small>'+esc(r[2])+'</small></span><span class="num">'+(r[1]==null?'–':eur(Math.round(r[1])))+'</span></div>').join('')+'</div>'
+  +(d.note?'<p class="hint">'+esc(d.note)+'</p>':'')+'<p class="hint">Keine Steuerberatung. Die Zahlen kommen aus deinen Unterlagen im Ordner Steuerbescheide Finanzamt.</p>')}
+function firmaYearsChart(){const F=S.firmaYears||{},cy=+todayISO().slice(0,4),ks=Object.keys(F).map(Number).filter(n=>n<cy);
+  const y0=Math.min(cy-1,...(ks.length?ks:[cy-1]),+(S.settings&&S.settings.fyFrom)||2019),X=firmaTax(cy),rows=[];
+  for(let y=y0;y<=cy;y++){const d=F[y];rows.push(y===cy?{y,g:X.f?X.G:null,n:X.f?X.net:null,cur:1}:{y,g:d&&d.gewinn!=null?d.gewinn:null,n:d&&d.netto!=null?d.netto:null})}
+  const W=chartW(),WIDE=W>400,H=WIDE?Math.round(Math.min(250,Math.max(170,W*.32))):170,top=42,bot=22,L=6,R=6,mx=Math.max(1,...rows.map(r=>Math.max(r.g||0,r.n||0))),n=rows.length,slot=(W-L-R)/n,bw=Math.min(46,slot*.62);
+  const Y=v=>top+(H-top-bot)*(1-Math.max(0,v)/mx);
+  let g='';rows.forEach((r,i)=>{const cx=L+slot*i+slot/2,x=cx-bw/2;
+    if(r.g!=null){g+='<rect x="'+x.toFixed(1)+'" y="'+Y(r.g).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(H-bot-Y(r.g)).toFixed(1)+'" rx="5" fill="var(--good)" opacity="'+(r.cur?.22:.3)+'"'+(r.cur?' stroke="var(--good)" stroke-dasharray="4 3"':'')+'/>';
+      if(r.n!=null)g+='<rect x="'+(x+bw*.18).toFixed(1)+'" y="'+Y(r.n).toFixed(1)+'" width="'+(bw*.64).toFixed(1)+'" height="'+(H-bot-Y(r.n)).toFixed(1)+'" rx="4" fill="var(--good)" opacity="'+(r.cur?.55:.9)+'"/>';
+      g+='<text x="'+cx.toFixed(1)+'" y="'+(Y(r.g)-5).toFixed(1)+'" text-anchor="middle" class="ct">'+kfmt(r.g)+'</text>'}
+    else g+='<text x="'+cx.toFixed(1)+'" y="'+(H-bot-6)+'" text-anchor="middle" class="ct">fehlt</text>';
+    g+='<text x="'+cx.toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" class="ct">'+(r.cur?r.y+'*':r.y)+'</text>'});
+  return '<svg class="chart ychart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Gewinn der Firma pro Jahr">'
+   +'<g transform="translate('+L+',6)"><rect x="0" y="3" width="12" height="10" rx="2" fill="var(--good)" opacity=".3"/><text x="17" y="13" class="ct">Gewinn</text><rect x="70" y="3" width="12" height="10" rx="2" fill="var(--good)" opacity=".9"/><text x="87" y="13" class="ct">nach Steuern</text></g>'
+   +'<line x1="'+L+'" y1="'+(H-bot)+'" x2="'+(W-R)+'" y2="'+(H-bot)+'" stroke="var(--muted)" opacity=".4"/>'+g+'</svg>'}
+{const _ah=areaHead;areaHead=function(k,label){const h=_ah.apply(this,arguments);if(k!=='firma'||!h)return h;
+  const i=h.indexOf('<div class="wchart">'),j=h.lastIndexOf('</div></section>');if(i<0||j<i)return h;
+  return h.slice(0,i)+'<div class="wchart fyc" data-act="fyChart" role="button" tabindex="0" aria-label="Diagramm umschalten">'+(ui.fyc?firmaYearsChart():areaChart(k))+'</div><small class="fych">'+(ui.fyc?'Gewinn pro Jahr, '+todayISO().slice(0,4)+'* hochgerechnet. Antippen: laufendes Jahr':'Antippen: Gewinn der letzten Jahre')+'</small>'+h.slice(j)}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="fyChart"],[data-act="fyInfo"]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.act==='fyChart'){ui.fyc=!ui.fyc;render()}else fyInfoDlg(+b.dataset.v)},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.dataset&&e.target.dataset.act==='fyChart'){e.preventDefault();ui.fyc=!ui.fyc;render()}});
+/* firma-jahre.json aus dem Belege-Ordner mit einlesen */
+{const _br=blRead;blRead=async function(h,quiet){try{const fh=await h.getFileHandle('firma-jahre.json'),j=JSON.parse(await(await fh.getFile()).text());
+  if(j&&j.years){const old=JSON.stringify(S.firmaYears||{});S.firmaYears=Object.assign({},S.firmaYears||{},j.years);if(j.from)S.settings.fyFrom=j.from;if(JSON.stringify(S.firmaYears)!==old){save();if(!quiet)toast('Firmenzahlen der Vorjahre übernommen.')}}}catch(e){}
+  return _br.apply(this,arguments)}}
