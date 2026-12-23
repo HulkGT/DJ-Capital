@@ -567,7 +567,7 @@ function vStart(){
   const cats=byCat(m.l.filter(t=>t.type==='expense')).slice(0,4),cmax=cats.length?cats[0][1]:1;
   const openN=S.txs.filter(t=>t.type==='open').length;
   return (openN?'<a class="notice" href="#geld" data-act="goOpen">'+openN+' Umsätze warten auf Zuordnung <span>›</span></a>':'')
-  +installCard()+'<section class="hero whero"><div class="hl">Gesamtvermögen</div><div class="hv num">'+eur(Math.round(total))+'</div>'+(diff!=null?'<div class="hsub '+(diff>=0?'pos':'neg')+'">'+(diff>=0?'▲ +':'▼ −')+eur(Math.abs(Math.round(diff)))+(prevY&&prevY.value>0?' ('+(Math.abs(diff)/prevY.value*100).toFixed(1).replace('.',',')+' %)':'')+' seit Jahresbeginn</div>':'')+creditHero(total)+'<div class="wchart">'+heroChart(ser,total)+'</div>'+(accsNoStart().length?'<p class="hint">Stand vom 31.12.'+(+todayISO().slice(0,4)-1)+' fehlt bei: '+esc(accsNoStart().map(a=>a.name).join(', '))+'. Bis du ihn unter Konten nachträgst, rechnet die App dort mit dem ersten bekannten Stand.</p>':'')+areaChips()+'<div class="hbtn"><button class="pillb" data-act="upAuszug">'+ICON.up+'Kontoauszug</button><button class="pillb" data-act="upBeleg">'+ICON.up+'Beleg</button></div>'
+  +installCard()+'<section class="hero whero"><div class="hl">Gesamtvermögen</div><div class="hv num">'+eur(Math.round(total))+'</div>'+(diff!=null?'<div class="hsub '+(diff>=0?'pos':'neg')+'">'+(diff>=0?'▲ +':'▼ −')+eur(Math.abs(Math.round(diff)))+(prevY&&prevY.value>0?' ('+(Math.abs(diff)/prevY.value*100).toFixed(1).replace('.',',')+' %)':'')+' seit Jahresbeginn</div>':'')+freeHero()+creditHero(total)+'<div class="wchart">'+heroChart(ser,total)+'</div>'+(accsNoStart().length?'<p class="hint">Stand vom 31.12.'+(+todayISO().slice(0,4)-1)+' fehlt bei: '+esc(accsNoStart().map(a=>a.name).join(', '))+'. Bis du ihn unter Konten nachträgst, rechnet die App dort mit dem ersten bekannten Stand.</p>':'')+areaChips()+'<div class="hbtn"><button class="pillb" data-act="upAuszug">'+ICON.up+'Kontoauszug</button><button class="pillb" data-act="upBeleg">'+ICON.up+'Beleg</button></div>'
   +'</section>'+billCard()+ampelCard()+wishCard()+remindCard()
   +'<div class="seg"><button data-act="per" data-v="m"'+(yr?'':' class="on"')+'>Monat</button><button data-act="per" data-v="y"'+(yr?' class="on"':'')+'>Jahr</button></div>'
   +(yr?'<div class="mbar"><button class="ic" data-act="yearPrev" aria-label="Vorjahr">‹</button><strong>'+ui.year+'</strong><button class="ic" data-act="yearNext" aria-label="Nächstes Jahr">›</button></div>':monthBar())
@@ -3433,7 +3433,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.47.2';
+const APP_VER='1.48.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3846,3 +3846,46 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
   return _br.apply(this,arguments)}}
 
 I18N.push(['Alle Jahre','All years','Sve godine'],['Ordner einlesen','Read folder','Učitaj mapu'],['Ordner verbinden','Connect folder','Poveži mapu']);
+
+/* 1.48.0: „Davon frei verfügbar“ – Kontostände minus Geld, das schon jemand anderem gehört:
+   Steuer laufendes Jahr, Steuer Vorjahr (solange der Bescheid fehlt), Umsatzsteuer offener Zeiträume, Mietkautionen */
+function vatMode(){const v=S.settings&&S.settings.vat;return v||(taxSet().land==='hr'?'off':'q')}
+/* offene Steuer eines vergangenen Jahres: aus den Unterlagen, sonst (nur Vorjahr) aus den Buchungen, wenn mindestens 6 Monate da sind */
+function taxPrevOpen(y){const cy=+todayISO().slice(0,4),d=fyData(y),X=firmaTax(y);if(d&&d.est!=null)return null;
+  if(!d){if(y!==cy-1)return null;const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id)),mon=new Set(S.txs.filter(t=>ids.has(t.accountId)&&t.date.startsWith(String(y))).map(t=>t.date.slice(0,7)));
+    return mon.size>=6?{y,G:X.G,tax:X.tax,paid:X.paid,rest:X.rest}:null}
+  if(taxSet().land==='hr')return null;
+  const C=firmaTax(cy),TS=taxSet(),J=TS.joint,G=d.gewinn;
+  const kvDed=X.kvDed||C.kvDed||0,pausch=J?72:36,zv=Math.max(0,G-kvDed-pausch)+(J?(+TS.partner||0):0);
+  const tarif=x=>J?2*estTarif(x/2):estTarif(x),rb=zv+(X.kg||0),est0=Math.round(X.kg&&rb>0?zv*tarif(rb)/rb:tarif(zv));
+  const mess=Math.floor(Math.max(0,G-24500)/100)*100*.035,gew=d.gewst!=null?d.gewst:Math.round(mess*GEW_HEBE),est=est0-Math.min(Math.round(mess*4),est0,gew);
+  const sf=J?40700:20350,soli=est>sf?Math.round(Math.min(est*.055,(est-sf)*.119)):0;
+  return {y,G,tax:est+soli+gew,paid:X.paid,rest:est+soli+gew-X.paid}}
+function vatOpen(){const m=vatMode();if(m==='off')return null;const T=todayISO(),y=+T.slice(0,4),mo=+T.slice(5,7),len=m==='m'?1:3,sm=Math.floor((mo-1)/len)*len+1;
+  const iso=(yy,mm)=>{while(mm<1){mm+=12;yy--}return yy+'-'+String(mm).padStart(2,'0')+'-01'},cur=iso(y,sm),prev=iso(y,sm-len);
+  const ids=new Set(S.accounts.filter(a=>accArea(a)==='firma').map(a=>a.id)),F=S.txs.filter(t=>ids.has(t.accountId)&&t.type!=='ignore'&&t.type!=='loan');
+  const paidPrev=F.some(t=>t.amount<0&&t.date>=cur&&['ust','fa'].includes(taxKind(t))),from=paidPrev?cur:prev;
+  const gross=F.filter(t=>t.date>=from&&t.amount>0&&(t.type==='open'?isFirmaInc(t):t.type==='income'&&t.category==='Firma')).reduce((a,t)=>a+t.amount,0);
+  return {from,gross,vat:gross*19/119,paidPrev}}
+function freeCalc(){const cash=accTotal(),cy=+todayISO().slice(0,4),X=firmaTax(cy),PL=[taxPrevOpen(cy-1),taxPrevOpen(cy-2)].filter(Boolean),V=vatOpen(),R=[];
+  /* laufendes Jahr: nur der Anteil bis heute. Anfang des Jahres ist die Hochrechnung zu wild, dann gilt der Steuersatz des Vorjahres */
+  const L=PL.find(p=>p.y===cy-1&&p.G>0),now=!X.f||X.gew0<=0?0:X.f<.25&&L?X.gew0*L.tax/L.G:X.tax*X.f,nr=now-(X.paid||0);
+  if(nr>0)R.push(['Steuer '+cy,nr,'Einkommen- und Gewerbesteuer auf den Gewinn bis heute, geschätzt, minus schon gezahlt']);
+  for(const P of PL)if(P.rest>0)R.push(['Steuer '+P.y,P.rest,'geschätzt aus dem Gewinn '+P.y+', bis der Bescheid da ist']);
+  if(V&&V.vat>0)R.push(['Umsatzsteuer',V.vat,'19 % aus den Firmeneinnahmen seit '+dfmt(V.from)+', Vorsteuer nicht abgezogen']);
+  const U=immoOn()?S.units.filter(u=>+u.deposit>0&&u.tenant):[],dep=U.reduce((a,u)=>a+(+u.deposit),0);
+  if(dep>0)R.push(['Kautionen',dep,U.length===1?'gehört deinem Mieter':U.length+' Mieter, beim Auszug zurückzuzahlen']);
+  const off=R.reduce((a,r)=>a+r[1],0);return {cash,R,off,free:cash-off,V}}
+const near=v=>Math.round(v/100)*100;
+function freeHero(){let F;try{F=freeCalc()}catch(e){return ''}if(!F.R.length)return '';
+  return '<button class="freeb" data-act="freeInfo"><span>Davon frei verfügbar</span><b class="num'+(F.free<0?' neg':'')+'">ca. '+eur(near(F.free))+'</b><i aria-hidden="true">›</i></button>'}
+function freeDlg(){const F=freeCalc(),row=(a,b,c,k)=>'<div class="erow"'+(k||'')+'><span><b>'+a+'</b>'+(c?'<small>'+c+'</small>':'')+'</span><span class="num">'+b+'</span></div>',m=vatMode();
+  modal('<div class="mhead"><div><h3>Frei verfügbar</h3><small>Was dir nach Abzügen wirklich bleibt</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div><div class="elist kvs">'
+   +row('Auf allen Konten',eur(Math.round(F.cash)),'')+F.R.map(r=>row('− '+r[0],'−'+eur(Math.round(r[1])),r[2])).join('')
+   +row('= Frei verfügbar','<b>ca. '+eur(near(F.free))+'</b>','',' style="border-top:2px solid var(--line)"')+'</div>'
+   +'<label>Umsatzsteuer-Voranmeldung<select id="f-vat"><option value="q"'+sel(m==='q')+'>jedes Quartal</option><option value="m"'+sel(m==='m')+'>jeden Monat</option><option value="off"'+sel(m==='off')+'>keine Umsatzsteuer</option></select></label>'
+   +'<p class="hint">Die Steuern sind geschätzt, der Bescheid kann abweichen. Deine Rücklagen für Reparaturen sind nicht abgezogen, weil das Geld dir gehört. Keine Steuerberatung.</p>'
+   +'<div class="mact"><button data-act="taxSet">Steuer-Angaben ändern</button><button class="primary" data-act="close">Schließen</button></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="freeInfo"]');if(!b)return;e.preventDefault();e.stopPropagation();freeDlg()},true);
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-vat'){S.settings.vat=e.target.value;save();render();freeDlg()}});
+I18N.push(['Davon frei verfügbar','Of which freely available','Od toga slobodno'],['Frei verfügbar','Freely available','Slobodno raspoloživo']);

@@ -672,3 +672,6 @@ html.dark .aacc{background:#1f2533;border-color:#2b3242}
 
 /* 1.47.2 Umschalter Firma-Diagramm */
 .fyseg{display:flex;justify-content:center;gap:8px;margin-top:6px}.fyseg button{font-size:.85rem;padding:7px 16px;min-height:36px;border-radius:99px;background:none;border-color:transparent;color:var(--muted)}.fyseg button.on{color:var(--ink);background:var(--raised);border-color:var(--line)}
+
+/* 1.48.0 frei verfügbar */
+button.freeb,html.dark button.freeb{display:flex;align-items:baseline;gap:8px;align-self:flex-start;background:none;border:0;padding:6px 0;margin:0;min-height:40px;color:var(--muted);font-weight:500;font-size:1rem;text-align:left}.freeb b{color:var(--ink);font-size:1.15rem}.freeb i{font-style:normal}
