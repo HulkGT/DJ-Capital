@@ -371,7 +371,7 @@ function ampel(){const b=wishBase(),a={inc:b.inc,out:b.out};if(!b.has||(!a.inc&&
   return {c:'red',t:'Achtung',d:'Du gibst im Schnitt '+eur(Math.round(a.out-a.inc))+' mehr aus, als reinkommt.',a};
 }
 function ampelCard(){const x=ampel();
-  return '<section class="card ampel '+x.c+'"><div class="alight" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="atext"><div class="hl">Dein Stand · üblicher Monat</div><strong>'+x.t+'</strong><p>'+esc(x.d)+' <button class="lnk" data-act="wishRate">Rechnung ansehen</button></p><div class="form"><button data-act="wishPlan">Wo kann ich sparen?</button><button data-act="tipsCash">Was tun mit dem Geld?</button></div></div></section>';
+  return '<section class="card ampel '+x.c+'"><div class="alight" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div><div class="atext"><div class="hl">Dein Stand · üblicher Monat</div><strong>'+x.t+'</strong><p>'+esc(x.d)+' <button class="lnk" data-act="wishRate" data-from="amp">Rechnung ansehen</button></p><div class="form"><button data-act="wishPlan">Wo kann ich sparen?</button><button data-act="tipsCash">Was tun mit dem Geld?</button></div></div></section>';
 }
 const mkey=t=>nrm(t.name||'').replace(/^paypal: /,'').replace(/[^a-z ]/g,' ').trim().split(/\s+/).slice(0,2).join(' ');
 function saveTips(){
@@ -429,14 +429,14 @@ function wishBase(){const cm=monthOf(todayISO()),ms=[1,2,3,4,5,6].map(i=>addMont
   return {src,nM,inc,out,auto,manual,rate:manual?+man:auto,has:nM>0}}
 function wishRateDlg(){const b=wishBase();const row=s=>'<div class="erow"><span><button class="lnk" data-act="wishSrc" data-k="'+esc(s.k)+'">'+esc(s.name)+' ›</button><small>'+(s.cat?esc(s.cat)+' · ':'')+s.l.length+(s.l.length===1?' Buchung':' Buchungen')+(s.xn?', '+s.xn+' davon '+(s.xn===1?'zählt':'zählen')+' nicht':'')+' · in '+s.n+' von '+s.el+(s.el===1?' Monat':' Monaten')+'</small></span><span class="form" style="margin:0;align-items:center"><span class="num '+(s.on?'pos':'')+'">'+eur(Math.round(s.amt))+'</span><button class="small" data-act="wishInc" data-k="'+esc(s.k)+'" data-v="'+(s.on?0:1)+'">'+(s.on?'Rausnehmen':'Mitzählen')+'</button></span></div>';
   const reg=b.src.filter(s=>s.on),one=b.src.filter(s=>!s.on);
-  modal('<div class="mhead"><div><h3>Was bleibt im Monat übrig?</h3><small>Regelmäßige Einnahmen minus übliche Ausgaben</small></div><button class="ic" data-act="wishPlan" aria-label="Zurück">×</button></div>'
+  modal('<div class="mhead"><div><h3>Was bleibt im Monat übrig?</h3><small>Regelmäßige Einnahmen minus übliche Ausgaben</small></div><button class="ic" data-act="'+(ui.wrFrom==='amp'?'close':'wishPlan')+'" aria-label="'+(ui.wrFrom==='amp'?'Schließen':'Zurück')+'">×</button></div>'
     +'<h3 class="gt lh">Regelmäßige Einnahmen · '+eur(Math.round(b.inc))+' im Monat</h3>'+(reg.length?'<div class="elist kvs">'+reg.map(row).join('')+'</div>':'<p class="hint">Die App hat noch keine regelmäßige Einnahme erkannt. Tippe unten bei deinem Gehalt auf „Mitzählen“.</p>')
     +(one.length?'<h3 class="gt lh">Einmalig oder unregelmäßig · zählt nicht mit</h3><div class="elist kvs">'+one.map(row).join('')+'</div>':'')
     +'<p class="hint">Als regelmäßig gilt, was in den meisten Monaten vom selben Absender kam, zum Beispiel Gehalt oder Miete. Gezählt werden nur Monate, für die das Konto schon Daten hat. Gerechnet wird mit dem üblichen Monatsbetrag. Tippe auf einen Namen, um die einzelnen Buchungen zu sehen. Mit dem Knopf rechts änderst du, was zählt.</p>'
     +'<div class="erow"><span><b>Übliche Ausgaben</b><small>mittlerer Monat der letzten sechs Monate</small></span><span class="num neg">−'+eur(Math.round(b.out))+'</span></div>'
     +'<div class="erow"><span><b>Bleibt im Monat</b></span><span class="num">'+eur(Math.round(b.auto))+'</span></div>'
     +'<label>Oder eigener Betrag pro Monat (€)<input id="f-wr" inputmode="decimal" value="'+(b.manual?String(b.rate).replace('.',','):'')+'" placeholder="leer = automatisch"></label>'
-    +'<div class="mact"><button data-act="wishPlan">Zurück</button><button class="primary" data-act="wishRateSave">Speichern</button></div>');if(document.activeElement&&document.activeElement.id==='f-wr')document.activeElement.blur();const mb=$('#modal .mbox');if(mb)mb.scrollTop=0;$('#modal').scrollTop=0}
+    +'<div class="mact"><button data-act="'+(ui.wrFrom==='amp'?'close':'wishPlan')+'">'+(ui.wrFrom==='amp'?'Schließen':'Zurück')+'</button><button class="primary" data-act="wishRateSave">Speichern</button></div>');if(document.activeElement&&document.activeElement.id==='f-wr')document.activeElement.blur();const mb=$('#modal .mbox');if(mb)mb.scrollTop=0;$('#modal').scrollTop=0}
 function wishSrcDlg(k,keep){const b=wishBase(),s=b.src.find(x=>x.k===k);if(!s){wishRateDlg();return}const mOf=t=>t.type==='rent'?(t.forMonth||monthOf(t.date)):monthOf(t.date);
   const old=keep&&$('#modal .mbox')?$('#modal .mbox').scrollTop:0,old2=keep?$('#modal').scrollTop:0;
   const months=[...new Set(s.l.map(mOf))].sort().reverse();const sum=l=>Math.round(l.reduce((x,t)=>x+t.amount,0)*100)/100;
@@ -1150,10 +1150,10 @@ document.addEventListener('click',e=>{
   case 'perList':{const pk=b.dataset.p,inc=b.dataset.k==='inc';LIST_PK=pk;listDlg(inc?'Einnahmen':'Ausgaben',periodLabel(pk),periodTx(pk).filter(t=>inc?isInc(t):t.type==='expense'),true);return}
   case 'tipsSave':saveTips();return;
   case 'wishPlan':wishPlanDlg();return;
-  case 'wishRate':wishRateDlg();return;
+  case 'wishRate':if(b.dataset.from)ui.wrFrom=b.dataset.from;wishRateDlg();return;
   case 'wishInc':{S.wishInc=S.wishInc||{};S.wishInc[b.dataset.k]=b.dataset.v==='1';save();render();if(b.dataset.back==='src')wishSrcDlg(b.dataset.k);else wishRateDlg();return}
   case 'wishSrc':wishSrcDlg(b.dataset.k);return;
-  case 'wishRateSave':{const v=$('#f-wr').value.trim();S.settings=S.settings||{};if(v==='')delete S.settings.saveRate;else{const n=parseDE(v);if(isNaN(n)){toast('Bitte einen gültigen Betrag eingeben.');return}S.settings.saveRate=n}save();render();wishPlanDlg();return}
+  case 'wishRateSave':{const v=$('#f-wr').value.trim();S.settings=S.settings||{};if(v==='')delete S.settings.saveRate;else{const n=parseDE(v);if(isNaN(n)){toast('Bitte einen gültigen Betrag eingeben.');return}S.settings.saveRate=n}save();render();if(ui.wrFrom==='amp'){closeModal();toast('Gespeichert.')}else wishPlanDlg();return}
   case 'wishAdd':wishDlg();return;case 'wishEdit':wishDlg(id);return;
   case 'wishMode':S.settings=S.settings||{};S.settings.saveMode=b.dataset.v;save();render();wishPlanDlg();return;
   case 'wishKeep':{S.wishKeep=S.wishKeep||[];const c=b.dataset.c,i=S.wishKeep.indexOf(c);if(i>=0)S.wishKeep.splice(i,1);else S.wishKeep.push(c);save();render();wishPlanDlg();return}
@@ -1484,7 +1484,10 @@ async function bkCallback(cb){let st=null;try{st=JSON.parse(localStorage.getItem
 function nameSim(x,y){const A=payeeKey(x).split(' ').filter(w=>w.length>1),B=payeeKey(y).split(' ').filter(w=>w.length>1);if(!A.length||!B.length)return false;const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2?s.every(w=>l.includes(w)):(l.length<=2&&l.includes(s[0]))}
 const txSig=(acc,t)=>[acc||'',t.amount.toFixed(2),nrm(t.name||''),nrm(t.purpose||'')].join('|');
 function bkIngest(a,txs,bals,T){let added=0,auto=0,dup=0;const used=new Set();
-  const inc=txs.filter(x=>x.status!=='PDNG'&&x.status!=='PNDG').map(bkMap),incIds=new Set(inc.map(t=>t.ebid));
+  const inc=txs.filter(x=>x.status!=='PDNG'&&x.status!=='PNDG').map(bkMap);
+  /* 1.46.6: zwei gleiche Buchungen am selben Tag (gleicher Betrag, Absender, Text) ohne Bank-ID bekamen dieselbe ID – die zweite fiel als „doppelt“ raus. Jetzt bekommt jede Wiederholung eine laufende Nummer. */
+  {const seen={};for(const t of inc){const n=seen[t.ebid]=(seen[t.ebid]||0)+1;if(n>1)t.ebid+='#'+(n-1)}}
+  const incIds=new Set(inc.map(t=>t.ebid));
   for(const t of inc){if(!t.amount)continue;
     if(S.txs.some(y=>y.ebid===t.ebid&&Math.abs(y.amount-t.amount)<0.005)){dup++;continue}
     if(S.txs.some(y=>y.ebid===t.ebid))t.ebid+='|'+t.amount.toFixed(2);
@@ -2153,7 +2156,7 @@ function wishPlanDlg(){S.settings=S.settings||{};const mode=S.settings.saveMode|
   if(x.has){const inc=Math.max(1,x.wb.inc||0),out=Math.max(0,x.wb.out||0),ex=Math.max(0,x.extra),rest=Math.max(0,inc-out-ex);const P=v=>Math.max(0,Math.min(100,v/inc*100)).toFixed(1);
     h+='<div class="flow" aria-hidden="true"><i class="fo" style="width:'+P(out)+'%"></i><i class="fr" style="width:'+P(rest)+'%"></i><i class="fx" style="width:'+P(ex)+'%"></i></div>'
       +'<div class="g2"><div><small>Einnahmen</small><b class="num">'+eur(Math.round(x.wb.inc||0))+'</b></div><div><small>Ausgaben</small><b class="num neg">'+eur(Math.round(out))+'</b></div><div><small>Bleibt jetzt</small><b class="num'+(x.base<0?' neg':'')+'">'+eur(Math.round(x.base))+'</b></div><div><small>Mit Sparplan</small><b class="num pos">'+eur(Math.round(x.base+x.extra))+' <em class="chip2">+'+eur(x.extra)+'</em></b></div></div>'
-      +'<button class="lnk" data-act="wishRate">Rechnung ansehen ›</button>'
+      +'<button class="lnk" data-act="wishRate" data-from="plan">Rechnung ansehen ›</button>'
       +'<p class="hint">'+(mode==='a'?'Aggressiv: alles Verzichtbare fällt weg. Normal brächte '+eur(o.extra)+' im Monat.':'Normal: überall etwas weniger, ohne großen Verzicht. Aggressiv brächte '+eur(o.extra)+' im Monat.')+'</p>'}
   else h+='<p class="hint">Noch zu wenig Daten. Sobald Umsätze aus drei Monaten da sind, rechnet die App den Plan aus.</p>';
   if(openN)h+='<p class="hint neg">'+openN+' Umsätze sind noch nicht zugeordnet. Der Plan wird genauer, wenn du sie einsortierst.</p>';
@@ -3430,7 +3433,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.46.5';
+const APP_VER='1.46.6';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
