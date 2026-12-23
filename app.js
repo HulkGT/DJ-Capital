@@ -3433,7 +3433,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.47.0';
+const APP_VER='1.47.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3821,7 +3821,7 @@ function fyInfoDlg(y){const d=(S.firmaYears||{})[y]||{};modal('<div class="mhead
   +(d.note?'<p class="hint">'+esc(d.note)+'</p>':'')+'<p class="hint">Keine Steuerberatung. Die Zahlen kommen aus deinen Unterlagen im Ordner Steuerbescheide Finanzamt.</p>')}
 function firmaYearsChart(){const F=S.firmaYears||{},cy=+todayISO().slice(0,4),ks=Object.keys(F).map(Number).filter(n=>n<cy);
   const y0=Math.min(cy-1,...(ks.length?ks:[cy-1]),+(S.settings&&S.settings.fyFrom)||2019),X=firmaTax(cy),rows=[];
-  for(let y=y0;y<=cy;y++){const d=F[y];rows.push(y===cy?{y,g:X.f?X.G:null,n:X.f?X.net:null,cur:1}:{y,g:d&&d.gewinn!=null?d.gewinn:null,n:d&&d.netto!=null?d.netto:null})}
+  for(let y=y0;y<=cy;y++){const d=F[y];rows.push(y===cy?{y,g:X.f?X.res:null,n:null,cur:1}:{y,g:d&&d.gewinn!=null?d.gewinn:null,n:d&&d.netto!=null?d.netto:null})}
   const W=chartW(),WIDE=W>400,H=WIDE?Math.round(Math.min(250,Math.max(170,W*.32))):170,top=42,bot=22,L=6,R=6,mx=Math.max(1,...rows.map(r=>Math.max(r.g||0,r.n||0))),n=rows.length,slot=(W-L-R)/n,bw=Math.min(46,slot*.62);
   const Y=v=>top+(H-top-bot)*(1-Math.max(0,v)/mx);
   let g='';rows.forEach((r,i)=>{const cx=L+slot*i+slot/2,x=cx-bw/2;
@@ -3835,7 +3835,7 @@ function firmaYearsChart(){const F=S.firmaYears||{},cy=+todayISO().slice(0,4),ks
    +'<line x1="'+L+'" y1="'+(H-bot)+'" x2="'+(W-R)+'" y2="'+(H-bot)+'" stroke="var(--muted)" opacity=".4"/>'+g+'</svg>'}
 {const _ah=areaHead;areaHead=function(k,label){const h=_ah.apply(this,arguments);if(k!=='firma'||!h)return h;
   const i=h.indexOf('<div class="wchart">'),j=h.lastIndexOf('</div></section>');if(i<0||j<i)return h;
-  return h.slice(0,i)+'<div class="wchart fyc" data-act="fyChart" role="button" tabindex="0" aria-label="Diagramm umschalten">'+(ui.fyc?firmaYearsChart():areaChart(k))+'</div><small class="fych">'+(ui.fyc?'Gewinn pro Jahr, '+todayISO().slice(0,4)+'* hochgerechnet. Antippen: laufendes Jahr':'Antippen: Gewinn der letzten Jahre')+'</small>'+h.slice(j)}}
+  return h.slice(0,i)+'<div class="wchart fyc" data-act="fyChart" role="button" tabindex="0" aria-label="Diagramm umschalten">'+(ui.fyc?firmaYearsChart():areaChart(k))+'</div><small class="fych">'+(ui.fyc?'Gewinn pro Jahr, '+todayISO().slice(0,4)+'* bis heute, nicht hochgerechnet. Antippen: laufendes Jahr':'Antippen: Gewinn der letzten Jahre')+'</small>'+h.slice(j)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="fyChart"],[data-act="fyInfo"]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.act==='fyChart'){ui.fyc=!ui.fyc;render()}else fyInfoDlg(+b.dataset.v)},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.dataset&&e.target.dataset.act==='fyChart'){e.preventDefault();ui.fyc=!ui.fyc;render()}});
