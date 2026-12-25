@@ -613,7 +613,7 @@ function listDlg(title,sub,l,group){
   else body='<div class="elist kvs">'+l.map(txRow).join('')+'</div>';
   modal('<div class="mhead"><div><h3>'+esc(title)+'</h3><small>'+esc(sub)+' · '+l.length+' Buchungen · '+eur(Math.abs(Math.round(tot*100)/100))+'</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div>'+(l.length?body:'<div class="empty sm">Keine Buchungen.</div>'));
 }
-const txRow=t=>{const acc=accOf(t.accountId),p=propOf(t.propertyId);return '<div class="erow"><span><b>'+(t.name&&!PAYEE_IN?'<button class="lnk" data-act="payee" data-n="'+esc(t.name)+'" data-d="'+t.date+'">'+esc(t.name)+'</button>':esc(t.name||'–'))+recChip(t)+'</b><small>'+dfmt(t.date)+(t.purpose?' · '+esc(t.purpose.slice(0,80)):'')+(p?' · '+esc(p.name):'')+(acc?' · '+esc(acc.name):'')+'</small></span><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div>'};
+const txRow=t=>{const acc=accOf(t.accountId),p=propOf(t.propertyId);return '<div class="erow"><span><b>'+nwTag(t)+(t.name&&!PAYEE_IN?'<button class="lnk" data-act="payee" data-n="'+esc(t.name)+'" data-d="'+t.date+'">'+esc(t.name)+'</button>':esc(t.name||'–'))+recChip(t)+'</b><small>'+dfmt(t.date)+nwLater(t)+(t.purpose?' · '+esc(t.purpose.slice(0,80)):'')+(p?' · '+esc(p.name):'')+(acc?' · '+esc(acc.name):'')+'</small></span><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div>'};
 /* ---------- Ausgaben / Umsätze ---------- */
 function vGeld(){
   const seg='<div class="seg"><button data-act="geld" data-v="monat"'+(ui.geld==='monat'?' class="on"':'')+'>Monat</button><button data-act="geld" data-v="umsaetze"'+(ui.geld==='umsaetze'?' class="on"':'')+'>Umsätze</button><button data-act="geld" data-v="jahr"'+(ui.geld==='jahr'?' class="on"':'')+'>Jahr</button></div>';
@@ -649,7 +649,7 @@ function assignSelect(t){
 function txCard(t){
   const extra=(t.type==='expense'||(t.type==='open'&&t.amount<0))&&(immoOn()||t.propertyId)?'<select data-tx="'+t.id+'" data-f="propertyId" aria-label="Wofür"><option value="">'+({firma:'Firma (kein Objekt)',immo:'Kein bestimmtes Objekt'}[accArea(accOf(t.accountId))]||'Privat (kein Objekt)')+'</option>'+S.props.map(p=>'<option value="'+p.id+'"'+sel(p.id===t.propertyId)+'>Immobilie: '+esc(p.name)+'</option>').join('')+'</select>':'';
   const acc=accOf(t.accountId);
-  return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+(t.type==='rent'&&+t.dep?' · <b>davon Kaution '+eur(t.dep)+'</b>':'')+'</small></div><div class="txa">'+assignSelect(t)+extra+(t.src==='manual'&&!t.ebid?'<select data-tx="'+t.id+'" data-f="accountId" aria-label="Konto"><option value="">Bar / ohne Konto</option>'+(S.accounts||[]).map(a=>'<option value="'+a.id+'"'+sel(a.id===t.accountId)+'>Konto: '+esc(a.name)+'</option>').join('')+'</select>':'')+'</div></div>';
+  return '<div class="tx '+t.type+'"><div class="txt"><div class="txh"><strong>'+nwTag(t)+esc(t.name||'–')+recChip(t)+'</strong><span class="num '+(t.amount<0?'neg':'pos')+'">'+eur(t.amount)+'</span></div><small>'+dfmt(t.date)+nwLater(t)+(acc?' · '+esc(acc.name):'')+(t.purpose?' · '+esc(t.purpose):'')+(t.type==='rent'&&+t.dep?' · <b>davon Kaution '+eur(t.dep)+'</b>':'')+'</small></div><div class="txa">'+assignSelect(t)+extra+(t.src==='manual'&&!t.ebid?'<select data-tx="'+t.id+'" data-f="accountId" aria-label="Konto"><option value="">Bar / ohne Konto</option>'+(S.accounts||[]).map(a=>'<option value="'+a.id+'"'+sel(a.id===t.accountId)+'>Konto: '+esc(a.name)+'</option>').join('')+'</select>':'')+'</div></div>';
 }
 let KEEP_TX='';
 function filtered(){const q=nrm(ui.q);return S.txs.filter(t=>(ui.filter==='all'||t.type===ui.filter||(ui.filter==='open'&&t.id===KEEP_TX)||(ui.filter==='income'&&t.type==='rent'))&&(!q||nrm(t.name+' '+t.purpose+' '+t.amount+' '+(t.category||'')).includes(q))).sort((a,b)=>b.date.localeCompare(a.date))}
@@ -906,7 +906,7 @@ function vMehr(){const s=mehrSub();
   const rc=remindItems().length,b=bk();
   const row=(k,ic,c,t,x)=>'<a class="mrow" href="#mehr/'+k+'">'+mic(ic,c)+'<span>'+t+'</span>'+(x?'<em>'+x+'</em>':'')+'<span class="chev">›</span></a>';
   return '<h2>Mehr</h2>'+mehrStatus()+'<nav class="mlist">'
-    +'<a class="mrow" href="#geld">'+mic('file','c2')+'<span>Ausgaben & Umsätze</span>'+(S.txs.filter(t=>t.type==='open').length?'<em>'+S.txs.filter(t=>t.type==='open').length+' offen</em>':'')+'<span class="chev">›</span></a>'+row('bills','file','c1','Rechnungen',(S.bills||[]).filter(b=>b.status==='open').length||'')+row('remind','bell','c2','Erinnerungen',rc||'')+row('rules','wand','c3','Regeln & Kategorien',S.rules.length||'')
+    +'<a class="mrow" href="#geld"'+(nwList().length?' data-act="nwGo"':'')+'>'+mic('file','c2')+'<span>Ausgaben & Umsätze</span>'+(nwList().length?'<em class="nwem">'+nwList().length+' neu</em>':'')+(S.txs.filter(t=>t.type==='open').length?'<em>'+S.txs.filter(t=>t.type==='open').length+' offen</em>':'')+'<span class="chev">›</span></a>'+row('bills','file','c1','Rechnungen',(S.bills||[]).filter(b=>b.status==='open').length||'')+row('remind','bell','c2','Erinnerungen',rc||'')+row('rules','wand','c3','Regeln & Kategorien',S.rules.length||'')
     +row('report','file','c4','Jahresbericht','')+row('acct','lock','c5','Konto, Sicherheit & Backup','')+'</nav>'}
 const MEHR_P={
  bills:()=>billPage(),
@@ -1498,11 +1498,11 @@ function bkIngest(a,txs,bals,T){let added=0,auto=0,dup=0;const used=new Set();
       if(cx){used.add(cx.id);dup++;continue}}
     const m=bkFuzzy(a.accId,t.amount,t.date,used,y=>!y.ebid);if(m){used.add(m.id);if(m.src==='manual')manMerge(m,t,t.ebid);else m.ebid=t.ebid;dup++;continue}
     const tx={id:uid(),key:txKey(t),ebid:t.ebid,src:'bank',date:t.date,amount:t.amount,name:t.name,iban:t.iban,purpose:t.purpose,type:'open',unitId:'',propertyId:'',category:'',forMonth:'',accountId:a.accId};
-    if(autoAssign2(tx)){auto++;if(tx.type==='rent')dedupeExcel(tx)}S.txs.push(tx);added++}
+    if(autoAssign2(tx)){auto++;if(tx.type==='rent')dedupeExcel(tx)}if(a.last)tx.nw=Date.now();/* 1.49.0: der erste Abruf eines Kontos (89 Tage) zählt nicht als neu */S.txs.push(tx);added++}
   const L=bals||[];const pick=BK_BAL.map(k=>L.find(z=>z.balance_type===k)).find(Boolean)||L[0];
   if(pick&&pick.balance_amount){const ac=accOf(a.accId);if(ac){const v=Math.round(parseFloat(pick.balance_amount.amount)*100)/100;if(isFinite(v))balPut(ac,T,v)}}
   else if(!L.length){/* 1.39.0: Bank lieferte keinen Stand (Raiffeisen spart Abrufe) – Stand = letzter Stand + neuere Buchungen */
-    const ac=accOf(a.accId);if(ac&&(ac.history||[]).length){balSort(ac);const H=ac.history,l=H[H.length-1];if(l.date<T){const sum=S.txs.filter(t=>t.accountId===ac.id&&(t.ebid||t.src==='bank')&&t.date>l.date).reduce((x,t)=>x+t.amount,0);balPut(ac,T,Math.round((l.value+sum)*100)/100)}}}
+    const ac=accOf(a.accId);if(ac&&(ac.history||[]).length){balSort(ac);const H=ac.history,l=H[H.length-1];if(l.date<T){const sum=S.txs.filter(t=>t.accountId===ac.id&&(t.ebid||t.src==='bank')&&t.date>l.date&&t.date<=T).reduce(/* 1.49.0: vorgemerkte Buchungen erst am Buchungstag, sonst täglich erneut abgezogen */(x,t)=>x+t.amount,0);balPut(ac,T,Math.round((l.value+sum)*100)/100)}}}
   if(!a.last||a.last<T)a.last=T;return {added,auto,dup}}
 /* ---------- Automatischer Abruf (Worker-Zeitplan 9/14/18 Uhr, Ende-zu-Ende verschlüsselt) ---------- */
 let bkSched={active:false,hours:[9,14,18],last_run:0,ok:null};
@@ -1534,7 +1534,7 @@ async function bkInbox(){if(bkInboxBusy||!loggedIn()||!acct.bank||!bk().ek)retur
     if(!ids.length)return;
     if(last>(b.lastFetch||0)){b.lastFetch=last;b.lastNew=added}save();render();
     await bkApi('/inbox/ack',{method:'POST',body:JSON.stringify({ids})});
-    if(added)toast(added+' neue Umsätze von der Bank, davon '+auto+' automatisch zugeordnet.')}
+    if(added)nwToast(added)}
   catch(e){}finally{bkInboxBusy=false}}
 function bkSchedInfo(){if(!loggedIn()||!acct.bank||!bk().conns.length)return '';const b=bk();
   const errs=b.conns.filter(c=>c.lastErr&&c.err!=='expired');
@@ -1570,7 +1570,7 @@ async function bkFetch(manual){if(bkBusy||!bkReady())return;const b=bk();if(!b.c
     }
     b.lastFetch=Date.now();b.lastNew=added;save();render();
     if(errs.length)toast(errs[0]);
-    else if(added)toast(added+' neue Umsätze von der Bank, davon '+auto+' automatisch zugeordnet.');
+    else if(added)nwToast(added);
     else if(manual)toast('Keine neuen Umsätze.');
   }finally{bkBusy=false}}
 function bankAfterBoot(){if(BK_CB&&!bankAfterBoot.done){bankAfterBoot.done=true;bkCallback(BK_CB);return}
@@ -3050,7 +3050,7 @@ async function bkRun(manual){if(bkRunBusy)return;bkRunBusy=true;if(manual)toast(
     if(manual){if(j.skipped)toast('Gerade erst abgerufen. In ein paar Minuten geht es wieder.');
       else if(j.errs&&j.errs.length){const nm=uid=>{const c=b.conns.find(c=>c.accounts.some(a=>a.uid===uid));return c?c.aspsp.name:'Bank'};const D=j.details||j.errs.map(e=>({err:e}));
         toast('Fehler von der Bank: '+D.map(d=>nm(d.uid)+' ('+d.err+(d.msg?': '+d.msg:'')+')').join(' · '),12000)}
-      else toast(b.lastNew?b.lastNew+' neue Umsätze.':'Abgerufen, keine neuen Umsätze.')}
+      else if(b.lastNew)nwToast(b.lastNew);else toast('Abgerufen, keine neuen Umsätze.')}
     const g=await bkApi('/sched');Object.assign(bkSched,g,{ok:true});render()}
   catch(e){if(manual)toast(e.code==='NOT_FOUND'||e.code==='NO_SCHED'?'Der Server ist noch nicht aktualisiert.':'Abruf fehlgeschlagen: '+bkErrText(e),7000)}
   finally{bkRunBusy=false}}
@@ -3436,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.48.1';
+const APP_VER='1.49.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3898,3 +3898,34 @@ function freeDlg(){const F=freeCalc(),row=(a,b,c,k)=>'<div class="erow"'+(k||'')
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="freeInfo"]');if(!b)return;e.preventDefault();e.stopPropagation();freeDlg()},true);
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='f-vat'){S.settings.vat=e.target.value;save();render();freeDlg()}});
 I18N.push(['Davon frei verfügbar','Of which freely available','Od toga slobodno'],['Frei verfügbar','Freely available','Slobodno raspoloživo']);
+
+/* ===== 1.49.0: Neue Umsätze der Bank erkennen: Name und Betrag in der Meldung, Markierung „Neu“, künftige Buchungen „vorgemerkt“ ===== */
+/* t.nw = neu und noch nicht angesehen. NW_SHOW = gerade angesehen, die Markierung bleibt stehen, bis man die Seite verlässt */
+var NW_SHOW=new Set(),NW_RDY=false;
+function nwList(){return S&&S.txs?S.txs.filter(t=>t.nw):[]}
+function nwIs(t){return !!t.nw||NW_SHOW.has(t.id)}
+function nwTag(t){return nwIs(t)?'<span class="nwt">Neu</span> ':''}
+function nwLater(t){return t.date>todayISO()?' · <span class="nwl">vorgemerkt</span>':''}
+{const _t=toast;toast=function(){$('#toast').classList.remove('tap');return _t.apply(this,arguments)}}
+function nwToast(added){const N=nwList().sort((a,b)=>b.nw-a.nw||b.date.localeCompare(a.date)).slice(0,added);
+  if(!N.length||locked){toast(added===1?'1 neuer Umsatz von der Bank.':added+' neue Umsätze von der Bank.');return}
+  const one=t=>esc((t.name||t.purpose||'–').slice(0,34))+(ui.hide?'':' <b class="num">'+(t.amount>0?'+':'')+eur(t.amount)+'</b>');
+  toast(' ',9000);const el=$('#toast');el.classList.add('tap');
+  el.innerHTML='<button data-act="nwGo"><span class="nwx"><small>'+(added===1?'Neuer Umsatz':added+' neue Umsätze')+'</small>'+N.slice(0,2).map(t=>'<span>'+one(t)+'</span>').join('')+'</span><span class="nwgo">Ansehen</span></button>'}
+/* Neue zuerst, auch wenn nur „Offen“ gewählt ist und die App sie schon zugeordnet hat */
+{const _f=filtered;filtered=function(){let L=_f();if(ui.filter==='open'&&!ui.q){const ids=new Set(L.map(t=>t.id));L=S.txs.filter(t=>nwIs(t)&&!ids.has(t.id)).sort((a,b)=>b.date.localeCompare(a.date)).concat(L)}
+  const N=L.filter(nwIs);return N.length?N.concat(L.filter(t=>!nwIs(t))):L}}
+let nwSeenT=null;
+function nwSeen(){clearTimeout(nwSeenT);if(!NW_RDY||!nwList().length||curTab()!=='geld'||ui.geld!=='umsaetze')return;
+  nwSeenT=setTimeout(()=>{if(locked||document.hidden||curTab()!=='geld'||ui.geld!=='umsaetze')return;let n=0;filtered().slice(0,ui.limit).forEach(t=>{if(t.nw){NW_SHOW.add(t.id);delete t.nw;n++}});if(n)save()},1500)}
+{const _r=render;render=function(){const x=_r.apply(this,arguments);try{nwSeen()}catch(e){}return x}}
+window.addEventListener('hashchange',()=>{if(curTab()!=='geld')NW_SHOW.clear()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)try{nwSeen()}catch(e){}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="nwGo"]');if(!b)return;e.preventDefault();e.stopPropagation();
+  ui.geld='umsaetze';ui.filter='all';ui.q='';ui.limit=100;saveUi();$('#toast').hidden=true;closeModal();
+  if(location.hash==='#geld'){render();window.scrollTo(0,0)}else location.hash='#geld'},true);
+/* einmalig: Umsätze des letzten Abrufs nachträglich markieren, erst nach dem Abgleich mit den anderen Geräten */
+{const _b=bankAfterBoot;bankAfterBoot=function(){try{if(S&&S.settings&&!S.settings.nw149){S.settings.nw149=1;const n=+bk().lastNew||0;
+    if(n>0&&n<=20)S.txs.filter(t=>t.src==='bank'&&t.ebid).slice(-n).forEach(t=>{t.nw=Date.now()});save();render()}NW_RDY=true;nwSeen()}catch(e){}return _b.apply(this,arguments)}}
+I18N.push(['Neuer Umsatz','New transaction','Nova transakcija'],['{n} neue Umsätze','{n} new transactions','{n} novih transakcija'],['1 neuer Umsatz von der Bank.','1 new transaction from the bank.','1 nova transakcija iz banke.'],['{n} neue Umsätze von der Bank.','{n} new transactions from the bank.','{n} novih transakcija iz banke.'],
+ ['Ansehen','View','Pogledaj'],['vorgemerkt','scheduled','najavljeno'],['{n} neu','{n} new','{n} novo']);

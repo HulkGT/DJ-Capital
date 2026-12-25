@@ -675,3 +675,14 @@ html.dark .aacc{background:#1f2533;border-color:#2b3242}
 
 /* 1.48.0 frei verfügbar */
 button.freeb,html.dark button.freeb{display:flex;align-items:baseline;gap:8px;align-self:flex-start;background:none;border:0;padding:6px 0;margin:0;min-height:40px;color:var(--muted);font-weight:500;font-size:1rem;text-align:left}.freeb b{color:var(--ink);font-size:1.15rem}.freeb i{font-style:normal}
+
+/* 1.49.0 neue Umsätze */
+.nwt{display:inline-block;background:#9fe0c4;color:#0b2a1c;font-size:.78rem;font-weight:700;line-height:1;padding:4px 7px;border-radius:7px;vertical-align:1px;margin-right:3px}
+.nwl{font-weight:600;color:var(--ink)}
+.mrow .nwem{color:#9fe0c4}
+.toast.tap{padding:0;width:min(92vw,430px)}
+.toast.tap button,html.dark .toast.tap button{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:52px;padding:10px 16px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.toast .nwx{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.toast .nwx small{font-weight:500;opacity:.75;color:inherit}
+.toast .nwx b{color:inherit;white-space:nowrap}
+.toast .nwgo{flex:none;text-decoration:underline;text-underline-offset:3px}
