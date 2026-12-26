@@ -722,7 +722,7 @@ function unitDetail(id){
   const strip=u.rent>0?'<div class="strip">'+months.map(m=>{const s=rentStatus(u,m,S.txs,today);return '<span class="dot '+(s?s.st:'out')+'" title="'+esc(monthLabel(m)+': '+(s?LBL[s.st]:'nicht vermietet'))+'">'+MON3[+m.slice(5)-1]+'</span>'}).join('')+'</div><p class="legend"><span class="dot paid"></span>bezahlt <span class="dot partial"></span>teilweise <span class="dot late"></span>überfällig</p>':'';
   let warn='';{const k=noticeBy(u);if(k&&k>=today)warn='<div class="kv"><span>Kündigung spätestens</span><b>'+dfmt(k)+'</b></div>'}
   const kv=(l,v)=>v?'<button class="kv kvb" data-act="editUnit" data-id="'+u.id+'"><span>'+l+'</span><b>'+v+'</b></button>':'';
-  modal('<div class="mhead"><div><h3>'+esc(unitLabel(u))+'</h3><small>'+esc(u.tenant||'Kein Mieter')+'</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div>'+strip+'<div class="kvs">'+kv('Miete / Monat',u.rent?eur(u.rent):'')+kv('Fällig am',u.rent?u.dueDay+'. des Monats':'')+kv('Kaution',u.deposit?eur(u.deposit)+(u.depNote?' · '+esc(u.depNote):''):'')+kv('Vertrag bis',dfmt(curEnd(u)))+warn+kv('Verlängert sich um',+u.renew?(+u.renew)+' Monate':'')+kv('Beglaubigt',u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'')+kv('Rücklage pro Monat',+u.puffer?eur(+u.puffer):'')+kv('IBAN',esc(u.iban))+'</div>'+(u.note?'<p class="note">'+esc(u.note)+'</p>':'')+unitMoney(u)+unitRepairs(u)+docSection(u)+'<button class="wide" data-act="checklist" data-id="'+u.id+'">Mieterwechsel-Checkliste ›</button><div class="mact"><button class="danger" data-act="delUnit" data-id="'+u.id+'">Löschen</button><button class="primary" data-act="editUnit" data-id="'+u.id+'">Bearbeiten</button></div>');
+  modal('<div class="mhead"><div><h3>'+esc(unitLabel(u))+'</h3><small>'+esc(u.tenant||'Kein Mieter')+'</small></div><button class="ic" data-act="close" aria-label="Schließen">×</button></div>'+rentBox(u)+strip+'<div class="kvs">'+kv('Fällig am',u.rent?u.dueDay+'. des Monats':'')+kv('Kaution',u.deposit?eur(u.deposit)+(u.depNote?' · '+esc(u.depNote):''):'')+kv('Vertrag bis',dfmt(curEnd(u)))+warn+kv('Verlängert sich um',+u.renew?(+u.renew)+' Monate':'')+kv('Beglaubigt',u.notar==='ja'?'Ja':u.notar==='nein'?'Nein':'')+kv('Rücklage pro Monat',+u.puffer?eur(+u.puffer):'')+kv('IBAN',esc(u.iban))+'</div>'+(u.note?'<p class="note">'+esc(u.note)+'</p>':'')+unitMoney(u)+unitRepairs(u)+docSection(u)+'<button class="wide" data-act="checklist" data-id="'+u.id+'">Mieterwechsel-Checkliste ›</button><div class="mact"><button class="danger" data-act="delUnit" data-id="'+u.id+'">Löschen</button><button class="primary" data-act="editUnit" data-id="'+u.id+'">Bearbeiten</button></div>');
 }
 /* ---------- Immobilien: Unterbereiche ---------- */
 const IMMO_SEG=[['miete','Miete','g','<path d="M3 7h18v10H3zM7 12h.01M17 12h.01"/><circle cx="12" cy="12" r="2.2"/>'],['zaehler','Zähler','c','<path d="M4 16a8 8 0 1 1 16 0M12 16l4-5M3 20h18"/>'],['akte','Objekt-Akte','b','<path d="M4 5a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 12h8M8 16h5"/>'],['plan','Modernisierung','o','<path d="M14 6l4 4-9 9H5v-4zM13 7l4 4M4 4l4 4M4 8l4-4"/>'],['ruecklage','Rücklagen','v','<path d="M4 12a7 5.5 0 0 1 14-1.5l2 .5v3l-2 .8a7 5.5 0 0 1-2 2.2V19h-3v-1.5h-2V19H8v-2a6 5 0 0 1-4-5zM9 8.5h3"/>'],['infos','Infos','i','<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>']];
@@ -1635,7 +1635,7 @@ I18N.push(['Kontostände verbundener Banken kommen automatisch. Andere Konten an
 {let mh=false;const _m=modal,_c=closeModal;
   modal=function(html){_m(html);if(!mh){mh=true;try{history.pushState({djcModal:1},'',location.href)}catch(e){}}};
   closeModal=function(){_c();if(mh)setTimeout(()=>{if(mh&&$('#modal').hidden){mh=false;if(history.state&&history.state.djcModal)history.back()}},0)};
-  window.addEventListener('popstate',()=>{if(mh){mh=false;if(!$('#modal').hidden)_c()}});
+  window.addEventListener('popstate',()=>{if(docvPop())return;if(mh){mh=false;if(!$('#modal').hidden)_c()}});
 }
 
 /* ---------- Reihenfolge per langem Drücken ändern (Konten, Einheiten) ---------- */
@@ -2257,7 +2257,7 @@ function vAkte(){
   const depSum=U.reduce((s,u)=>s+(+u.deposit||0),0);
   const con=U.length?U.map(u=>{const st=contractState(u),ce=curEnd(u),k=noticeBy(u),dc=(S.docs||[]).filter(d=>d.unitId===u.id).sort((x,y)=>(y.date||'').localeCompare(x.date||'')),cd=dc.find(d=>/vertrag|ugovor|najam|contract|lease/i.test(d.title+' '+d.name))||null;
     return '<div class="akc'+(u.end?' cut':'')+'"><button class="akcb" data-act="unit" data-id="'+u.id+'"><span class="akh"><b>'+esc(u.name)+'</b><span class="pill '+st.c+'">'+st.t+'</span></span>'
-      +'<small>'+esc(u.tenant||'Kein Mieter')+(u.rent?' · '+eur(+u.rent)+' / Monat':'')+'</small>'
+      +'<small>'+esc(u.tenant||'Kein Mieter')+(u.rent?' · '+eur(uDue(u))+' / Monat':'')+'</small>'+rentSoon(u)
       +'<span class="akg"><span><i>Kaution</i><b class="num">'+(u.deposit?eur(+u.deposit):'–')+'</b>'+(u.depNote?'<em>'+esc(u.depNote)+'</em>':'')+'</span>'
       +'<span><i>'+(u.end?'Auszug':'Vertrag bis')+'</i><b>'+(ce?dfmt(ce):'–')+'</b>'+(u.end&&u.cancel?'<em>gekündigt von '+(u.cancel.by==='ich'?'dir':u.cancel.by==='beide'?'beiden':'Mieter')+(u.cancel.date?' am '+dfmt(u.cancel.date):'')+'</em>':ce&&+u.renew?'<em>danach + '+(+u.renew)+' Monate</em>':'')+'</span>'
       +'<span><i>Kündigen bis</i><b>'+(k?dfmt(k):'–')+'</b>'+(+u.noticeMonths?'<em>Frist '+(+u.noticeMonths)+' Monate</em>':'')+'</span>'
@@ -3160,7 +3160,7 @@ document.addEventListener('click',e=>{return;/* ersetzt durch 1.30.0 */const b=n
     toast(sm>RH_CM()?'Neue Miete '+eur(nw)+' gilt ab '+mfmt(sm)+'.':'Miete '+eur(nw)+' gilt seit '+mfmt(sm)+'.')}catch(x){}},0)},true);
 
 /* Mietverlauf in der Einheit */
-function rhSection(u){const R=rhList(u);if(R.length<2)return '';const cm=RH_CM();
+function rhSection(u){return '';/* ersetzt durch rentBox (1.50.0) */const R=rhList(u);if(R.length<2)return '';const cm=RH_CM();
   return '<div class="h2row" style="margin-top:10px"><h3>Mietverlauf</h3></div><div class="elist kvs">'+R.slice().reverse().map((r,j)=>{const i=R.length-1-j,nx=R[i+1];
     const lab=r.from>cm?'ab '+mfmt(r.from)+' (geplant)':nx?mfmt(r.from)+' bis '+mfmt(addMonth(nx.from,-1)):'seit '+mfmt(r.from);
     return '<div class="erow"><span><button class="lnk" data-act="rhEdit" data-u="'+u.id+'" data-i="'+i+'">'+eur(r.rent)+(+r.nk>0?' + '+eur(r.nk)+' NK':'')+'</button><small>'+lab+(r.from<=cm&&!nx?' · <b class="pos">aktuell</b>':'')+'</small></span>'+(r.doc&&(S.docs||[]).some(d=>d.id===r.doc)?'<button class="small" data-act="docOpen" data-id="'+r.doc+'">Vertrag</button>':'')+'</div>'}).join('')+'</div>'}
@@ -3436,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.49.1';
+const APP_VER='1.50.0';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3937,3 +3937,84 @@ function endLift(u,end){if(!u||!u.end||u.cancel||!end||end.slice(0,7)<=u.end)ret
 /* einmalig für schon hochgeladene Verträge, erst nach dem Abgleich mit den anderen Geräten */
 {const _b=bankAfterBoot;bankAfterBoot=function(){try{if(S&&S.settings&&!S.settings.end1491){S.settings.end1491=1;const L=S.units.filter(u=>u.contractEnd&&(S.docs||[]).some(d=>d.unitId===u.id&&d.ce&&d.ce===u.contractEnd)&&endLift(u,u.contractEnd));
     save();if(L.length){render();setTimeout(()=>toast(L.map(u=>unitLabel(u)).join(', ')+': Vertrag läuft weiter bis '+dfmt(L[0].contractEnd)+'.'),1500)}}}catch(e){}return _b.apply(this,arguments)}}
+
+/* ===== 1.49.2: Verträge und Dokumente in der App ansehen, mit Druckknopf ===== */
+/* Seiten werden als Bilder gezeigt und genauso gedruckt: das klappt auch am Handy, wo der Browser PDFs nur herunterlädt */
+var DV=null,DV_SKIP=0;
+function docvClose(back){const v=DV;if(!v)return;DV=null;v.el.remove();v.st.remove();document.body.classList.remove('dv');v.urls.forEach(u=>URL.revokeObjectURL(u));if(!back&&history.state&&history.state.djcDoc){DV_SKIP=Date.now();history.back()}}
+{const _do=docOpen;docOpen=async function(id){const d=(S.docs||[]).find(x=>x.id===id);if(!d)return;const type=d.type||'application/pdf',pdf=/pdf/i.test(type);if(!pdf&&!/^image\//i.test(type))return _do.apply(this,arguments);
+  if(DV)docvClose();const el=document.createElement('div');el.id='docv';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',d.title||d.name||'Dokument');
+  el.innerHTML='<div class="dvh"><b>'+esc(d.title||d.name||'Dokument')+'</b><button class="ic" data-act="dvClose" aria-label="Schließen">×</button><div class="dvb"><button class="primary" data-act="dvPrint" disabled>Drucken</button><button data-act="dvSave" disabled>Speichern</button><small id="dvst" aria-live="polite">Wird geladen …</small></div></div><div class="dvp"></div>';
+  const st=document.createElement('style');st.textContent='@page{size:A4;margin:0}';document.head.appendChild(st);
+  const v=DV={el,st,urls:[],d,blob:null};document.body.appendChild(el);if(LANG!=='de'){trNode(el);trObs.observe(el,{childList:true,subtree:true,characterData:true})}document.body.classList.add('dv');try{history.pushState({djcDoc:1},'',location.href)}catch(e){}
+  const say=t=>{const x=el.querySelector('#dvst');if(x)x.textContent=t},P=el.querySelector('.dvp');
+  const put=async(bl,photo,n)=>{const u=URL.createObjectURL(bl);v.urls.push(u);const i=new Image();i.alt='Seite '+n;i.src=u;const w=document.createElement('div');w.className='dvpg'+(photo?' photo':'');w.appendChild(i);P.appendChild(w);try{await i.decode()}catch(e){}};
+  try{const buf=await docGet(id);if(DV!==v)return;v.blob=new Blob([buf],{type});
+    if(pdf){const L=await loadPdfjs(),doc=await L.getDocument({isEvalSupported:false,data:buf.slice()}).promise,c=document.createElement('canvas');
+      for(let n=1;n<=doc.numPages;n++){if(DV!==v)return;say('Seite '+n+' von '+doc.numPages);const pg=await doc.getPage(n),b=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(3,2700/Math.max(b.width,b.height))});c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;await put(await new Promise(r=>c.toBlob(r,'image/jpeg',.93)),false,n)}
+      c.width=c.height=0}
+    else await put(v.blob,true,1);
+    if(DV!==v)return;say(P.children.length>1?P.children.length+' Seiten':'');el.querySelectorAll('.dvb button').forEach(b=>b.disabled=false)}
+  catch(e){if(DV===v){docvClose();toast(e&&e.code==='NOT_FOUND'?'Datei nicht gefunden. Sie liegt evtl. nur auf einem anderen Gerät.':e&&e.code==='NETWORK'?'Öffnen fehlgeschlagen: keine Verbindung.':'Öffnen fehlgeschlagen.')}}}}
+async function docvSave(){const v=DV;if(!v||!v.blob)return;const d=v.d,ext=/pdf/i.test(v.blob.type)?'.pdf':/png/i.test(v.blob.type)?'.png':'.jpg',nm=(d.title||d.name||'Dokument').replace(/\.(pdf|jpe?g|png)$/i,'').replace(/[\\\/:*?"<>|]+/g,' ').trim()+ext;
+  const a=document.createElement('a'),u=URL.createObjectURL(v.blob);a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="dv"]');if(!b||!DV)return;e.preventDefault();e.stopPropagation();const a=b.dataset.act;
+  if(a==='dvClose')docvClose();else if(a==='dvSave')docvSave();else if(a==='dvPrint'){try{window.print()}catch(x){toast('Drucken geht in diesem Browser nicht. Tippe auf Speichern und drucke die Datei.')}}},true);
+/* Zurück schließt nur das Dokument, das Fenster darunter bleibt offen */
+function docvPop(){if(DV){docvClose(true);return true}if(DV_SKIP&&Date.now()-DV_SKIP<1500){DV_SKIP=0;return true}return false}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DV){e.preventDefault();e.stopImmediatePropagation();docvClose()}},true);
+{const _sl=showLock;showLock=function(){docvClose();return _sl.apply(this,arguments)}}
+I18N.push(['Drucken','Print','Ispiši'],['Seite {n} von {n}','Page {n} of {n}','Stranica {n} od {n}'],['{n} Seiten','{n} pages','{n} stranica'],['Öffnen fehlgeschlagen: keine Verbindung.','Could not open: no connection.','Otvaranje nije uspjelo: nema veze.'],['Drucken geht in diesem Browser nicht. Tippe auf Speichern und drucke die Datei.','Printing does not work in this browser. Tap Save and print the file.','Ispis ne radi u ovom pregledniku. Dodirni Spremi i ispiši datoteku.']);
+/* ===== 1.50.0: Miete an einer eigenen Stelle: „Jetzt“, „Ab …“, „Früher“ und ein Knopf für die neue Miete ===== */
+/* Liste wie in u.rents. Ohne Verlauf gilt die eine Miete seit Mietbeginn */
+function rentRows(u){const R=rhList(u).map(r=>Object.assign({},r));return R.length?R:+u.rent>0?[{from:u.start||'',rent:+u.rent,nk:+u.nk||0}]:[]}
+const rentSum=r=>(+r.rent||0)+(+r.nk||0);
+const rentWhat=r=>+r.nk>0?'<span class="num">'+eur(+r.rent)+'</span> Miete + <span class="num">'+eur(+r.nk)+'</span> Nebenkosten':'ohne Nebenkosten';
+function rentCurI(R){const cm=RH_CM();let c=R.length?0:-1;R.forEach((r,i)=>{if(!r.from||r.from<=cm)c=i});return c}
+function rentSoon(u){try{if(u.end&&u.end<RH_CM())return '';const R=rentRows(u),n=R[rentCurI(R)+1];return n?'<small class="rsoon">Ab '+mfmt(n.from)+': <span class="num">'+eur(rentSum(n))+'</span></small>':''}catch(e){return ''}}
+function rentBox(u){if(u.own)return '';const R=rentRows(u),c=rentCurI(R),cm=RH_CM(),add='<button class="'+(R.length?'':'primary ')+'wide" data-act="rentNew" data-id="'+u.id+'">'+(R.length?'+ Neue Miete ab …':'+ Miete eintragen')+'</button>';
+  const row=(r,i,cls,lab,sub)=>'<button class="rrow '+cls+'" data-act="rentEdit" data-id="'+u.id+'" data-i="'+i+'"><span class="rl"><b>'+lab+'</b><small>'+rentWhat(r)+'</small>'+(sub?'<small>'+sub+'</small>':'')+'</span><span class="rr"><b class="num">'+eur(rentSum(r))+'</b><small>Ändern</small></span></button>';
+  const now=c>=0?(R[c].from&&R[c].from>cm?'':row(R[c],c,'now','Jetzt',R[c].from?'seit '+mfmt(R[c].from):'')):'';
+  const soon=R.map((r,i)=>r.from&&r.from>cm?row(r,i,'soon','Ab '+mfmt(r.from),''):'').join('');
+  const old=R.slice(0,Math.max(0,c)).map((r,i)=>row(r,i,'old',mfmt(r.from)+' bis '+mfmt(addMonth(R[i+1].from,-1)),'')).reverse();
+  return '<section class="rbx"><h3>Miete pro Monat</h3>'+now+soon+add+(old.length?'<details><summary>Frühere Mieten ('+old.length+')</summary>'+old.join('')+'</details>':'')+'</section>'}
+function rentDlg(uid0,i){const u=unitOf(uid0);if(!u)return;const R=rentRows(u),nw=i==null,r=nw?null:R[i],c=R[rentCurI(R)]||null,z=v=>+v?String(v).replace('.',','):'';if(!nw&&!r)return;
+  modal('<div class="mhead"><div><h3>'+(nw?(R.length?'Neue Miete eintragen':'Miete eintragen'):'Miete ändern')+'</h3><small>'+esc(unitLabel(u))+(u.tenant?' · '+esc(u.tenant):'')+'</small></div><button class="ic" data-act="rentBack" data-id="'+u.id+'" aria-label="Schließen">×</button></div>'
+   +'<label>Ab welchem Monat?<input type="month" id="f-rm" value="'+esc(nw?(R.length?addMonth(RH_CM(),1):u.start||RH_CM()):r.from||'')+'"></label>'
+   +'<label>Miete (€)<input id="f-rv" inputmode="decimal" value="'+(nw?'':z(r.rent))+'"'+(nw&&c?' placeholder="bisher '+esc(z(c.rent))+'"':'')+'></label>'
+   +'<label>Nebenkosten (€)<input id="f-rk" inputmode="decimal" value="'+(nw?(c?z(c.nk):''):z(r.nk))+'" placeholder="leer = keine"><small class="hint">Nur was der Mieter dir zusätzlich zur Miete überweist, zum Beispiel für Strom und Wasser. Zahlt er das selbst, lass es leer.</small></label>'
+   +'<div class="rsum" id="rsum" aria-live="polite"></div>'
+   +'<div class="mact">'+(!nw&&R.length>1?'<button class="danger" data-act="rentDel" data-id="'+u.id+'" data-i="'+i+'">Löschen</button>':'')+'<button data-act="rentBack" data-id="'+u.id+'">Abbrechen</button><button class="primary" data-act="rentSave" data-id="'+u.id+'" data-i="'+(nw?'':i)+'">Speichern</button></div>');
+  rentPrev(u,nw?null:i)}
+function rentIn(){const n=x=>{const t=(($(x)||{}).value||'').trim();return t===''?0:parseDE(t)};return {from:($('#f-rm')||{}).value||'',rent:n('#f-rv'),nk:n('#f-rk')}}
+function rentPrev(u,i){const el=$('#rsum');if(!el)return;const v=rentIn();if(!v.from||isNaN(v.rent)||isNaN(v.nk)||v.rent<=0){el.hidden=true;return}
+  const o=rentRows(u).filter((r,j)=>j!==i&&(!r.from||r.from<v.from)).pop();el.hidden=false;
+  el.innerHTML='<p>'+(v.from>RH_CM()?'Ab ':'Seit ')+mfmt(v.from)+' zahlt der Mieter</p><b class="num">'+eur(v.rent+v.nk)+'</b>'+(o?'<p>Bis '+mfmt(addMonth(v.from,-1))+(v.from>RH_CM()?' bleibt es bei':' waren es')+' <span class="num">'+eur(rentSum(o))+'</span></p>':'')}
+function rentStore(u,R){R.sort((a,b)=>(a.from||'').localeCompare(b.from||''));u.rents=R;u.rent=rentAt(u,RH_CM());u.nk=nkAt(u,RH_CM());save();closeModal();render();unitDetail(u.id)}
+document.addEventListener('input',e=>{if(!e.target||!/^f-r[mvk]$/.test(e.target.id))return;const b=$('#modal [data-act="rentSave"]'),u=b&&unitOf(b.dataset.id);if(u)rentPrev(u,b.dataset.i===''?null:+b.dataset.i)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act^="rent"]');if(!b)return;const a=b.dataset.act,u=unitOf(b.dataset.id);if(!u||!['rentNew','rentEdit','rentBack','rentSave','rentDel'].includes(a))return;e.preventDefault();e.stopPropagation();
+  if(a==='rentNew')return rentDlg(u.id);if(a==='rentEdit')return rentDlg(u.id,+b.dataset.i);if(a==='rentBack'){closeModal();return unitDetail(u.id)}
+  const R=rentRows(u),i=b.dataset.i===''?-1:+b.dataset.i;
+  if(a==='rentDel'){R.splice(i,1);rentStore(u,R);toast('Gelöscht.');return}
+  const v=rentIn();if(!v.from||isNaN(v.rent)||v.rent<=0){toast('Bitte Monat und Miete eingeben.');return}if(isNaN(v.nk)||v.nk<0){toast('Nebenkosten ist keine gültige Zahl.');return}
+  if(R.some((r,j)=>j!==i&&r.from===v.from)){toast('Ab '+mfmt(v.from)+' gibt es schon eine Miete. Tippe in der Liste auf „Ändern“.');return}
+  R.forEach(r=>{if(!r.from)r.from='2000-01'});
+  if(i<0)R.push({from:v.from,rent:v.rent,nk:v.nk});else Object.assign(R[i],{from:v.from,rent:v.rent,nk:v.nk});
+  rentStore(u,R);toast((v.from>RH_CM()?'Gilt ab ':'Gilt seit ')+mfmt(v.from)+': '+eur(v.rent+v.nk)+'.')},true);
+/* Bearbeiten: Miete steht nur noch an der eigenen Stelle, seltene Angaben sind eingeklappt */
+{const _eu=editUnit;editUnit=function(id){_eu.apply(this,arguments);try{const bx=$('#modal .mbox'),g=bx&&bx.querySelector('.grid2');if(!g)return;const u=id?unitOf(id):null,lab=x=>{const i=$(x);return i&&i.closest('label')};
+  const ren=(x,t)=>{const l=lab(x);if(l&&l.firstChild&&l.firstChild.nodeType===3)l.firstChild.nodeValue=t};ren('#f-start','Mieter seit');ren('#f-end','Mieter zieht aus (leer = bleibt)');
+  if(u&&+u.rent>0&&!u.own){['#f-rent','#f-nk'].forEach(x=>{const l=lab(x);if(l)l.hidden=true});const w=$('#rhfrom');if(w)w.remove();
+    const d=document.createElement('button');d.className='wide rgo';d.dataset.act='rentBack';d.dataset.id=u.id;d.innerHTML='<span>Miete und Nebenkosten</span><b><span class="num">'+eur(uDue(u))+'</span> ›</b>';g.before(d)}
+  else{ren('#f-nk','Nebenkosten / Monat (€)');const h=lab('#f-nk')&&lab('#f-nk').querySelector('.hint');if(h)h.textContent='Nur was der Mieter dir zusätzlich zur Miete überweist, zum Beispiel für Strom und Wasser. Zahlt er das selbst, lass es leer.'}
+  const D=document.createElement('details');D.className='more';D.innerHTML='<summary>Weitere Angaben</summary><div class="grid2"></div>';const G=D.lastChild;
+  ['#f-prop','#f-renew','#f-depn','#f-notar','#f-puf','#f-iban','#f-kw','#f-sqm','#f-bshare','#f-rpo'].forEach(x=>{const l=lab(x);if(l&&!(x==='#f-prop'&&!u))G.appendChild(l)});
+  const ep=[...bx.querySelectorAll(':scope>p.hint')].find(p=>/ePorezna/.test(p.textContent));if(ep)D.appendChild(ep);bx.querySelector('.mact').before(D)}catch(e){}}}
+I18N.push(['Miete pro Monat','Rent per month','Najamnina mjesečno'],['Jetzt','Now','Sada'],['Ändern','Change','Promijeni'],['ohne Nebenkosten','no utilities','bez režija'],['Miete +','rent +','najamnina +'],['Nebenkosten','utilities','režije'],['+ Neue Miete ab …','+ New rent from …','+ Nova najamnina od …'],['+ Miete eintragen','+ Enter rent','+ Upiši najamninu'],
+ ['Ab {n}/{n}','From {n}/{n}','Od {n}/{n}'],['Ab {n}/{n}:','From {n}/{n}:','Od {n}/{n}:'],['seit {n}/{n}','since {n}/{n}','od {n}/{n}'],['Frühere Mieten ({n})','Earlier rents ({n})','Ranije najamnine ({n})'],['Neue Miete eintragen','Enter new rent','Upiši novu najamninu'],['Miete eintragen','Enter rent','Upiši najamninu'],['Miete ändern','Change rent','Promijeni najamninu'],
+ ['Ab welchem Monat?','From which month?','Od kojeg mjeseca?'],['Miete (€)','Rent (€)','Najamnina (€)'],['Nebenkosten (€)','Utilities (€)','Režije (€)'],['Nebenkosten / Monat (€)','Utilities / month (€)','Režije / mjesec (€)'],['leer = keine','empty = none','prazno = nema'],['bisher {n}','so far {n}','dosad {n}'],
+ ['Nur was der Mieter dir zusätzlich zur Miete überweist, zum Beispiel für Strom und Wasser. Zahlt er das selbst, lass es leer.','Only what the tenant transfers to you on top of the rent, for example for electricity and water. If they pay it themselves, leave it empty.','Samo ono što ti najmoprimac uplaćuje uz najamninu, na primjer za struju i vodu. Ako to plaća sam, ostavi prazno.'],
+ ['Ab {n}/{n} zahlt der Mieter','From {n}/{n} the tenant pays','Od {n}/{n} najmoprimac plaća'],['Seit {n}/{n} zahlt der Mieter','Since {n}/{n} the tenant pays','Od {n}/{n} najmoprimac plaća'],['Bis {n}/{n} bleibt es bei','Until {n}/{n} it stays at','Do {n}/{n} ostaje'],['Bis {n}/{n} waren es','Until {n}/{n} it was','Do {n}/{n} bilo je'],
+ ['Bitte Monat und Miete eingeben.','Please enter month and rent.','Upiši mjesec i najamninu.'],['Nebenkosten ist keine gültige Zahl.','Utilities is not a valid number.','Režije nisu valjan broj.'],['Gelöscht.','Deleted.','Izbrisano.'],
+ ['Mieter seit','Tenant since','Najmoprimac od'],['Mieter zieht aus (leer = bleibt)','Tenant moves out (empty = stays)','Najmoprimac se iseljava (prazno = ostaje)'],['Miete und Nebenkosten','Rent and utilities','Najamnina i režije'],['Weitere Angaben','More details','Dodatni podaci']);
