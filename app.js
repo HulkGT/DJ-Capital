@@ -684,7 +684,7 @@ function vImmo(){
 /* ---------- Verträge & Dokumente: Ende-zu-Ende verschlüsselt, getrennt vom Datenstand ---------- */
 function docSection(u){const L=(S.docs||[]).filter(d=>d.unitId===u.id).sort((x,y)=>(y.date||'').localeCompare(x.date||''));
   return '<div class="h2row" style="margin-top:10px"><h3>Verträge & Dokumente</h3><button class="small" data-act="docAdd" data-id="'+u.id+'">+ Vertrag</button></div>'
-    +(L.length?'<div class="elist kvs">'+L.map(d=>'<div class="erow"><span><button class="lnk" data-act="docOpen" data-id="'+d.id+'">'+esc(d.title||d.name)+'</button><small>'+docTag(d,L)+dfmt(d.date)+' · '+(d.size>1048576?(d.size/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(d.size/1024))+' KB')+(d.rpo==='open'?' · <span class="neg">noch bei Porezna melden</span>':'')+'</small></span><button class="ic" data-act="docDel" data-id="'+d.id+'" aria-label="Dokument löschen">×</button></div>').join('')+'</div>'
+    +(L.length?'<div class="elist kvs">'+L.map(d=>'<div class="erow"><span><button class="lnk" data-act="docOpen" data-id="'+d.id+'">'+esc(d.title||d.name)+'</button><small>'+docTag(d,L)+dfmt(d.date)+' · '+(d.size>1048576?(d.size/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(d.size/1024))+' KB')+(d.rpo==='open'&&u.rpo==='open'?' · <span class="neg">noch bei Porezna melden</span>':'')+'</small></span><button class="ic" data-act="docDel" data-id="'+d.id+'" aria-label="Dokument löschen">×</button></div>').join('')+'</div>'
     :'<p class="hint">Lade den Mietvertrag als PDF oder Foto hoch. Er wird verschlüsselt gespeichert, nur du kannst ihn öffnen.</p>')}
 function docPick(unitId,pre){if(pre){docModal(unitId,pre.files,pre);return}const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,image/*';inp.multiple=true;
   inp.onchange=async()=>{const F=[...inp.files];if(!F.length)return;
@@ -1121,7 +1121,7 @@ document.addEventListener('click',e=>{
   case 'saveUnit':{const name=$('#f-name').value.trim();if(!name){toast('Bitte eine Bezeichnung eingeben.');return}
     const num=s=>s.trim()===''?0:parseDE(s);const rent=num($('#f-rent').value),dep=num($('#f-dep').value);if(isNaN(rent)||isNaN(dep)){toast('Miete oder Kaution ist keine gültige Zahl.');return}
     const v={propertyId:$('#f-prop').value,name,tenant:$('#f-tenant').value.trim(),rent,deposit:dep,dueDay:Math.min(28,Math.max(1,parseInt($('#f-due').value,10)||5)),contractEnd:$('#f-cend').value,noticeMonths:parseInt($('#f-notice').value,10)||0,start:$('#f-start').value,end:$('#f-end').value,iban:normIban($('#f-iban').value),keywords:$('#f-kw').value.trim(),note:$('#f-note').value.trim(),rpo:$('#f-rpo').value,buyShare:num($('#f-bshare').value),sqm:num($('#f-sqm').value),renew:parseInt($('#f-renew').value,10)||0,depNote:$('#f-depn').value.trim(),notar:$('#f-notar').value,puffer:num($('#f-puf').value)||0,own:!!($('#f-own')&&$('#f-own').checked)};if(isNaN(v.sqm)){toast('Wohnfläche ist keine gültige Zahl.');return}if(isNaN(v.buyShare)){toast('Anteil am Kaufpreis ist keine gültige Zahl.');return}
-    if(id)Object.assign(unitOf(id),v);else S.units.push(Object.assign({id:uid()},v));closeModal();go();return}
+    if(id){Object.assign(unitOf(id),v);rpoSync()}else S.units.push(Object.assign({id:uid()},v));closeModal();go();return}
   case 'delProp':{const p=propOf(id);ask('„'+p.name+'“ mit allen Einheiten löschen? Die Umsätze bleiben erhalten.','Löschen',()=>{const ids=S.units.filter(u=>u.propertyId===id).map(u=>u.id);S.txs.forEach(t=>{if(t.type==='rent'&&ids.includes(t.unitId)){t.type='open';t.unitId=''}if(t.propertyId===id)t.propertyId=''});S.units=S.units.filter(u=>u.propertyId!==id);S.props=S.props.filter(x=>x.id!==id);go()});return}
   case 'delUnit':{const u=unitOf(id);ask('„'+unitLabel(u)+'“ löschen? Zugeordnete Mieten werden wieder offen.','Löschen',()=>{S.txs.forEach(t=>{if(t.type==='rent'&&t.unitId===id){t.type='open';t.unitId=''}});S.units=S.units.filter(x=>x.id!==id);go()});return}
   case 'immo':ui.immo=b.dataset.v;saveUi();render();return;
@@ -3436,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.50.0';
+const APP_VER='1.50.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -4018,3 +4018,8 @@ I18N.push(['Miete pro Monat','Rent per month','Najamnina mjesečno'],['Jetzt','N
  ['Ab {n}/{n} zahlt der Mieter','From {n}/{n} the tenant pays','Od {n}/{n} najmoprimac plaća'],['Seit {n}/{n} zahlt der Mieter','Since {n}/{n} the tenant pays','Od {n}/{n} najmoprimac plaća'],['Bis {n}/{n} bleibt es bei','Until {n}/{n} it stays at','Do {n}/{n} ostaje'],['Bis {n}/{n} waren es','Until {n}/{n} it was','Do {n}/{n} bilo je'],
  ['Bitte Monat und Miete eingeben.','Please enter month and rent.','Upiši mjesec i najamninu.'],['Nebenkosten ist keine gültige Zahl.','Utilities is not a valid number.','Režije nisu valjan broj.'],['Gelöscht.','Deleted.','Izbrisano.'],
  ['Mieter seit','Tenant since','Najmoprimac od'],['Mieter zieht aus (leer = bleibt)','Tenant moves out (empty = stays)','Najmoprimac se iseljava (prazno = ostaje)'],['Miete und Nebenkosten','Rent and utilities','Najamnina i režije'],['Weitere Angaben','More details','Dodatni podaci']);
+
+/* ===== 1.50.1: „Bei der Porezna gemeldet“ an der Einheit gilt auch für ihre Verträge ===== */
+/* Maßgeblich ist die Einheit: ist dort nichts offen, darf auch kein Vertrag mehr offen sein */
+function rpoSync(){let n=0;(S.docs||[]).forEach(d=>{if(d.rpo!=='open')return;const u=unitOf(d.unitId);if(u&&u.rpo!=='open'){d.rpo='ok';n++}});return n}
+{const _b=bankAfterBoot;bankAfterBoot=function(){try{if(S&&S.units&&rpoSync())save()}catch(e){}return _b.apply(this,arguments)}}
