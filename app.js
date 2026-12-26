@@ -2860,7 +2860,7 @@ function nettoHtml(pids,akte){const c=nettoCalc(pids);if(!c.rows.length)return '
   const one=r=>'<details class="obj nt"><summary><span class="it"><strong>'+esc(r.u.name)+(pids.length>1?' <small>'+esc((propOf(r.pid)||{}).name||'')+'</small>':'')+'</strong><small>'+eur(r.b)+' brutto</small></span><b class="num pos">'+eur(Math.round(r.n))+'</b><span class="chev">›</span></summary><div class="kvs">'
     +line('Miete brutto',eur(r.b))+line('Fixe Nebenkosten (Anteil)',m(r.fx))+line('Steuer '+pc(c.tr.rate)+' von '+pc(c.tr.base)+' der Miete',m(r.tx))+line('Rücklage',r.pf?m(r.pf):'–')+line('Bleibt dir',eur(Math.round(r.n*100)/100),'tot')+'</div></details>';
   return '<div class="nett">'+c.rows.map(one).join('')+'<div class="kvs aksum">'+line('Brutto zusammen',eur(c.b))+line('Nebenkosten',m(c.fx))+line('Steuer',m(c.tx))+line('Rücklagen',m(c.pf))+line('Netto im Monat',eur(Math.round(c.n)),'tot')
-    +line('Ø Reparaturen im Monat <small>(letzte 12 Monate, nach Versicherung)</small>',c.rep?m(c.rep):'–')+line('Nach Reparaturen',eur(Math.round(c.n-c.rep)),'tot')+line('Netto im Jahr',eur(Math.round((c.n-c.rep)*12)))+'</div>'
+    +line('Reparaturen '+RH_CM().slice(0,4)+' <small>('+repSub((S.repairs||[]).filter(r=>pids.includes(r.propertyId)),RH_CM())+')</small>',c.rep?m(c.rep):'–')+line('Nach Reparaturen',eur(Math.round(c.n-c.rep)),'tot')+line('Netto im Jahr',eur(Math.round((c.n-c.rep)*12)))+'</div>'
     +'<p class="hint">Fixe Nebenkosten, die einer Einheit zugeordnet sind, zählen nur dort. Der Rest wird gleichmäßig auf die vermieteten Einheiten verteilt. Steuersatz änderst du unter <button class="small link" data-act="taxDlg">Steuer</button>.'+(akte?'':' Pro Objekt findest du das auch in der Objekt-Akte.')+'</p></div>'}
 function akteTaxY(p){const tr=S.taxRate||{base:.7,rate:.12};return nettoUnits([p.id]).reduce((s,u)=>s+(+u.rent),0)*tr.base*tr.rate*12}
 function akteTaxRow(p){const y=akteTaxY(p),tr=S.taxRate||{base:.7,rate:.12};if(!y)return '';
@@ -3436,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.51.1';
+const APP_VER='1.51.2';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -4047,8 +4047,12 @@ function whoFixRows(pid){const cm=RH_CM();return fxVirt(pid,'9999-12').map(v=>'<
 const REPA_RE=/reparatur|poprav|repair/;
 function repLimOf(l){if(!l||l.by==='ich'||!REPA_RE.test(whoKey(l)))return 0;const m=/(\d[\d.,]*)\s*(?:€|eur)/i.exec(l.note||'')||/(\d[\d.,]*)\s*(?:€|eur)/i.exec(l.what||''),v=m?hrNum(m[1]):NaN;return v>0?v:/klein|sitn|small|minor/.test(whoKey(l))?0:Infinity}
 const repLim=(u,ym)=>u?Math.max(0,...whoAt(u,ym).map(repLimOf)):0;
-/* Reparaturen der letzten 12 Monate, die nach der Absprache im Monat ym du bezahlst, nach Versicherung */
-function repMine(L,ym){const from=addMonth(RH_CM(),-11);return L.filter(x=>(x.date||'').slice(0,7)>=from&&!((+x.amount||0)<=repLim(unitOf(x.unitId),ym)+0.005)).reduce((s,x)=>s+(+x.amount||0)-(+x.ins||0),0)/12}
+/* 1.51.2: Jedes Kalenderjahr trägt nur seine eigenen Reparaturen, geteilt durch 12. Ein neues Jahr fängt bei 0 an.
+   Ob der Mieter eine Reparatur trägt, richtet sich nach dem Monat, in dem sie war. Beträge nach Versicherung. */
+function repYear(L,y){return L.filter(x=>(x.date||'').slice(0,4)===y&&!((+x.amount||0)<=repLim(unitOf(x.unitId),x.date.slice(0,7))+0.005))}
+const repNet=L=>L.reduce((s,x)=>s+(+x.amount||0)-(+x.ins||0),0);
+function repMine(L,ym){return repNet(repYear(L,ym.slice(0,4)))/12}
+function repSub(L,ym){const Y=repYear(L,ym.slice(0,4));return Y.length?'<span class="num">'+eur(Math.round(repNet(Y)*100)/100)+'</span> geteilt durch 12'+(Y.some(x=>+x.ins>0)?', nach Versicherung':''):'noch keine eingetragen'}
 
 /* Rechnung für einen bestimmten Monat: Miete, Pauschale, Fixkosten und „Wer zahlt was?“ in genau diesem Monat */
 nettoCalc=function(pids,ym){ym=ym||RH_CM();const tr=S.taxRate||{base:.7,rate:.12},rows=[],mo=f=>f.amount*f.perYear/12;
@@ -4061,6 +4065,7 @@ nettoCalc=function(pids,ym){ym=ym||RH_CM();const tr=S.taxRate||{base:.7,rate:.12
 /* Monate, ab denen sich an der Rechnung dieser Einheit etwas ändert */
 function moneySteps(u){const cm=RH_CM(),M=new Set();rentRows(u).forEach(r=>M.add(r.from));(u.who||[]).forEach(l=>{if(l.fx||(l.by==='ich'&&+l.amount>0))M.add(whoFm(l));else if(repLimOf(l)>0)M.add(whoFm(l))});
   (S.fixcosts||[]).filter(f=>f.propertyId===u.propertyId&&(!f.unitId||f.unitId===u.id)).forEach(f=>{if(f.from)M.add(f.from);if(f.to)M.add(addMonth(f.to,1))});
+  if(repMine((S.repairs||[]).filter(x=>x.unitId===u.id),cm)>0.004)M.add((+cm.slice(0,4)+1)+'-01');
   return [cm].concat([...M].filter(m=>m&&m>cm&&(!u.end||m<=u.end)).sort())}
 var MONEY_YM={};
 unitMoney=function(u){const C=moneySteps(u).map(ym=>({ym,c:nettoCalc([u.propertyId],ym)})).map(x=>({ym:x.ym,c:x.c,r:x.c.rows.find(r=>r.u.id===u.id)})).filter(x=>x.r);if(!C.length)return '';const cm=RH_CM();
@@ -4076,7 +4081,7 @@ unitMoney=function(u){const C=moneySteps(u).map(ym=>({ym,c:nettoCalc([u.property
     +line('Porez '+pc(c.tr.rate)+' von '+pc(c.tr.base)+' der Miete',m(r.tx),'','taxDlg')
     +line('Rücklage',r.pf?m(r.pf):'–')
     +line('Gewinn im Monat',eur(Math.round(r.n*100)/100),'tot')
-    +line('Ø Reparaturen im Monat<small>letzte 12 Monate, nach Versicherung</small>'+(lim>0?'<small class="pos">'+(lim===Infinity?'Zahlt der Mieter':'Zahlt der Mieter: bis '+eur(lim)+' pro Reparatur')+'</small>':''),rep?m(rep):'–')
+    +line('Reparaturen '+cur.ym.slice(0,4)+'<small>'+repSub(RL,cur.ym)+'</small>'+(lim>0?'<small class="pos">'+(lim===Infinity?'Zahlt der Mieter':'Zahlt der Mieter: bis '+eur(lim)+' pro Reparatur')+'</small>':''),rep?m(rep):'–')
     +line('Nach Reparaturen',eur(Math.round((r.n-rep)*100)/100),'tot')
     +line('Im Jahr',eur(Math.round((r.n-rep)*12)))+'</div>'
     +(r.nk>0&&r.fx<r.nk-0.5?'<div class="tip"><p>In der Pauschale von <span class="num">'+eur(r.nk)+'</span> stecken Kosten, die du davon bezahlst, zum Beispiel Wasser. Eingetragen sind bisher <span class="num">'+eur(Math.round(r.fx*100)/100)+'</span> im Monat. Trag den Rest unter „Wer zahlt was?“ mit „Ich zahle“ ein, sonst ist der Gewinn zu hoch.</p></div>':'')};
@@ -4164,3 +4169,4 @@ I18N.push(['Wer zahlt was?','Who pays what?','Tko što plaća?'],['Mieter selbst
  ['Bitte eintragen, um welche Kosten es geht.','Please enter which cost this is.','Upiši o kojem se trošku radi.'],['Betrag ist keine gültige Zahl.','Amount is not a valid number.','Iznos nije valjan broj.'],['Der Vertrag konnte nicht gelesen werden.','The contract could not be read.','Ugovor se nije mogao pročitati.'],['Im Vertrag wurde nichts Neues gefunden. Du kannst es mit „+ Eintragen“ selbst anlegen.','Nothing new was found in the contract. You can add it yourself with “+ Add”.','U ugovoru nije pronađeno ništa novo. Možeš sam upisati s „+ Upiši”.']);
 I18N.push(['Ab {n}','From {n}','Od {n}'],['nach Verbrauch','by consumption','po potrošnji'],['Kleine Reparaturen','Small repairs','Sitni popravci'],['Kleine Reparaturen: Mieter selbst','Small repairs: tenant directly','Sitni popravci: najmoprimac sam'],['bis {n} pro Reparatur','up to {n} per repair','do {n} po popravku'],['übrige Fixkosten','other fixed costs','ostali fiksni troškovi'],['im Jahr','per year','godišnje'],['Fixe Režije','Fixed costs','Fiksne režije'],['zahlt der Mieter','paid by tenant','plaća najmoprimac'],['ab {n}/{n} zahlt der Mieter','from {n}/{n} paid by tenant','od {n}/{n} plaća najmoprimac'],['In der Pauschale von','The flat rate of','U paušalu od'],['stecken Kosten, die du davon bezahlst, zum Beispiel Wasser. Eingetragen sind bisher','includes costs you pay from it, for example water. Entered so far:','su troškovi koje ti iz toga plaćaš, na primjer voda. Dosad upisano:'],['im Monat. Trag den Rest unter „Wer zahlt was?“ mit „Ich zahle“ ein, sonst ist der Gewinn zu hoch.','per month. Add the rest under “Who pays what?” with “I pay”, otherwise the profit is too high.','mjesečno. Ostatak upiši pod „Tko što plaća?” s „Ja plaćam”, inače je dobit previsoka.']);
 I18N.push(['Zahlt der Mieter: bis {n} pro Reparatur','Paid by tenant: up to {n} per repair','Plaća najmoprimac: do {n} po popravku'],['Zahlt der Mieter','Paid by tenant','Plaća najmoprimac'],['Ab {n}/{n} zählen Reparaturen nicht mehr bei dir, bis','From {n}/{n} repairs no longer count for you, up to','Od {n}/{n} popravci se više ne računaju tebi, do'],['pro Reparatur. Teurere zählen ganz bei dir.','per repair. More expensive ones count fully for you.','po popravku. Skuplji se u cijelosti računaju tebi.'],['Trag bei „Zusatz“ die Grenze ein, zum Beispiel „bis 200 €“. Ohne Betrag ändert sich an deiner Rechnung nichts.','Enter the limit under “Note”, for example “up to 200 €”. Without an amount your calculation does not change.','Pod „Dodatak” upiši granicu, na primjer „do 200 €”. Bez iznosa se tvoj izračun ne mijenja.']);
+I18N.push(['Reparaturen {n}','Repairs {n}','Popravci {n}'],['geteilt durch 12','divided by 12','podijeljeno s 12'],['geteilt durch 12, nach Versicherung','divided by 12, after insurance','podijeljeno s 12, nakon osiguranja'],['noch keine eingetragen','none entered yet','još ništa upisano'],['(noch keine eingetragen)','(none entered yet)','(još ništa upisano)'],['geteilt durch 12)','divided by 12)','podijeljeno s 12)'],['geteilt durch 12, nach Versicherung)','divided by 12, after insurance)','podijeljeno s 12, nakon osiguranja)']);

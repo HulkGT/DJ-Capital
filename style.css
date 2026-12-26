@@ -758,7 +758,7 @@ button.wzrow,html.dark button.wzrow{display:flex;justify-content:space-between;a
 .wfs input[type=radio]{accent-color:#9fe0c4}
 #f-wx[hidden],#f-wa[hidden]{display:none}
 .mstep{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
-.mstep button,html.dark .mstep button{flex:1 1 120px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:none;font:inherit;color:var(--muted);text-align:left;cursor:pointer}
+.mstep button,html.dark .mstep button{flex:1 1 98px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);box-shadow:none;font:inherit;color:var(--muted);text-align:left;cursor:pointer}
 .mstep button b{font-size:1.25rem;color:var(--ink)}
 .mstep button.on,html.dark .mstep button.on{border-color:#9fe0c4;background:rgba(159,224,196,.12);color:var(--ink)}
 .unet .kv span small.pos{color:#9fe0c4}
@@ -767,3 +767,5 @@ button.wzrow,html.dark button.wzrow{display:flex;justify-content:space-between;a
 .wfs .mgr{background:var(--bg)}
 html.dark .wfs .mgr{background:#0f1218}
 .mbox .tip>p{margin:0}.mbox .tip>p .num{font-weight:600;color:inherit;font-size:inherit;display:inline}
+.unet .kv span small .num{display:inline;font-size:inherit;color:inherit;font-weight:400}
+.mstep button,html.dark .mstep button{padding:10px 11px}.mstep button span{white-space:nowrap}
