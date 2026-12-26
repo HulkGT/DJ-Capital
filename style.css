@@ -769,3 +769,23 @@ html.dark .wfs .mgr{background:#0f1218}
 .mbox .tip>p{margin:0}.mbox .tip>p .num{font-weight:600;color:inherit;font-size:inherit;display:inline}
 .unet .kv span small .num{display:inline;font-size:inherit;color:inherit;font-weight:400}
 .mstep button,html.dark .mstep button{padding:10px 11px}.mstep button span{white-space:nowrap}
+
+/* 1.51.3 Aufklappen bei „Was übrig bleibt“ */
+.mdc{display:inline-block;font-style:normal;font-weight:700;font-size:1.25em;line-height:.8;color:#9fe0c4;padding:0 5px;transition:transform .15s}
+.mdx.on .mdc{transform:rotate(90deg)}
+button.kv.kvb.mdx.on{border-bottom-color:transparent}
+.mdet{display:flex;flex-direction:column;gap:0;margin:0 10px 10px;padding:2px 0 8px;background:rgba(255,255,255,.05);border-radius:10px;flex-shrink:0}
+.mdet+*{border-top:1px solid var(--line)}
+button.mdr,html.dark button.mdr,.mdr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;padding:9px 12px;margin:0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;font:inherit;font-weight:400;color:inherit;text-align:left;min-height:0;box-sizing:border-box}
+button.mdr{cursor:pointer}
+button.mdr:hover{background:rgba(255,255,255,.05)}
+.mdr>span{min-width:0}
+.mdr small{display:block;font-size:.82rem;color:var(--muted)}
+.mdr small .num{display:inline;font-size:inherit;color:inherit;font-weight:400}
+.mdr .pos{color:#9fe0c4}
+.mdr>b{flex:none;font-weight:600}
+.mdr.gone>b{color:var(--muted);font-weight:500}
+.mdr.sum{border-bottom:0;font-weight:600}
+.mdr.sum>b{font-weight:700}
+.mdet>p{margin:6px 12px 0;color:var(--muted);font-size:.86rem}
+.mdet>button.small{align-self:flex-start;margin:8px 12px 0}
