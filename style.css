@@ -86,7 +86,7 @@ details.obj[open] summary{border-bottom:1px solid var(--line)}
 .elist{display:flex;flex-direction:column}
 .erow{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
 .erow:last-child{border-bottom:0}
-.erow span:first-child{display:flex;flex-direction:column;min-width:0}
+.erow>span:first-child{display:flex;flex-direction:column;min-width:0}
 .erow b{font-weight:600;overflow-wrap:anywhere}
 .hint{color:var(--muted);font-size:.88rem;margin:0}
 .empty{padding:24px;text-align:center;color:var(--muted);background:var(--surface);border-radius:14px}
@@ -484,7 +484,7 @@ main[class*=iv-] .group>h3.gt{color:var(--ic)}
 html{background:#1b2a55}
 body{background:var(--grad) fixed;min-height:100vh}
 h2{font-weight:700;letter-spacing:-.02em}
-.top{background:linear-gradient(180deg,rgba(27,42,85,.96),rgba(27,42,85,0))}
+.top{background:linear-gradient(180deg,rgba(27,42,85,.98) 82%,rgba(27,42,85,0))}
 .logo{border-radius:50%;background:#f3f1fb;box-shadow:none;width:40px;height:40px}
 .logo span{font-family:var(--display);font-style:normal;font-weight:800;font-size:1rem;letter-spacing:-.02em;background:none;color:#1b1f3a;-webkit-text-fill-color:#1b1f3a;transform:none}
 .brand{font-weight:700;font-size:1.3rem;letter-spacing:-.02em}.brand small{color:var(--muted);font-weight:500}
@@ -634,7 +634,7 @@ button.kv.kvb span small{display:block;font-size:.78rem;color:var(--muted)}
 html.dark{background:#0a0c11}
 html.dark:root,html.dark{--bg:#0a0c11;--surface:#141821;--raised:#1c2130;--line:#252b39;--ink:#eef0f6;--muted:#8e97ab;--grad:#0a0c11;--good:#4fd69c;--bad:#ff6b7a;--warn:#ffbe55;--accent2:#4fd69c}
 html.dark body{background:#0a0c11}
-html.dark .top{background:linear-gradient(180deg,rgba(10,12,17,.97),rgba(10,12,17,0))}
+html.dark .top{background:linear-gradient(180deg,rgba(10,12,17,.98) 82%,rgba(10,12,17,0))}
 html.dark .card,html.dark .hero,html.dark .item,html.dark details.obj,html.dark .tiles3 div,html.dark .tiles3>button,html.dark .secbox,html.dark .empty,html.dark .tx,html.dark .seg,html.dark .pchips button,html.dark .itabs button,html.dark .mlist,html.dark .sbox{background:#141821;-webkit-backdrop-filter:none;backdrop-filter:none;border-color:#20252f}
 html.dark .kvs,html.dark .rem,html.dark .tip,html.dark .note,html.dark .card .bill,html.dark .amsum div{background:#0f1218}
 html.dark input,html.dark select,html.dark textarea{background:#0f1218}
@@ -789,3 +789,44 @@ button.mdr:hover{background:rgba(255,255,255,.05)}
 .mdr.sum>b{font-weight:700}
 .mdet>p{margin:6px 12px 0;color:var(--muted);font-size:.86rem}
 .mdet>button.small{align-self:flex-start;margin:8px 12px 0}
+/* 1.52.0: Betrag im Fenster einer Buchung */
+.txamt{font-family:var(--display);font-size:1.7rem;line-height:1.2}
+/* Eine Meldung unten darf die Knöpfe darunter nicht blockieren */
+.toast:not(.tap){pointer-events:none}
+/* Ist ein Fenster offen, stehen Meldungen oben statt über den Knöpfen des Fensters */
+.modal:not([hidden])~.toast:not(.tap){top:calc(12px + env(safe-area-inset-top));bottom:auto;width:max-content;box-sizing:border-box;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+/* Text-Links ohne graues Feld dahinter, × in Listen behält seine Breite */
+html.dark .lnk{background:none}
+.erow>.ic{flex:none}
+.erow small b.warn{color:var(--warn);background:none}
+/* Zeilen und Kacheln zum Antippen: kein Pillen-Feld hinter mehrzeiligem Text (kam mit dem dunklen Design) */
+html.dark .ritem .rt{background:none}
+.tiles3>button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:14px;padding:12px;min-width:0}
+.tiles3>button span{white-space:nowrap;letter-spacing:.04em}
+.erow.btnrow,html.dark .erow.btnrow{background:none;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+.erow.btnrow:last-child,html.dark .erow.btnrow:last-child{border-bottom:0}
+.erow span.nwt,.erow span.badge{display:inline-block}
+/* Flächen, die im dunklen Design ungewollt die Knopf-Farbe bekommen hatten */
+html.dark .akcb,html.dark .akrr,html.dark .mrow,html.dark .mval,html.dark .chip button{background:none}
+html.dark .akup{background:color-mix(in srgb,var(--ic) 8%,transparent)}
+html.dark button.sw:not(.on){background:#3a4256}
+html.dark .mcols button{background:none}
+/* Buchungszeilen unter einem Objekt: Text links, Betrag am rechten Rand */
+.erow.mrow>span:first-child{flex:1;font-weight:400}.erow.mrow>span:nth-child(2){flex:none;font-weight:600;white-space:nowrap}
+.blcard .badge,.badge.warn{position:static;display:inline-block}
+span.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px;position:static}
+.akbtns:empty{display:none}
+.legend .dot{display:inline-block;aspect-ratio:auto;flex:none;padding:0;min-width:0}
+.hint button.small.link{padding:0;font-size:inherit;color:var(--ink);text-decoration:underline;text-decoration-color:rgba(159,224,196,.6);text-underline-offset:3px;border-radius:0;min-height:0}html.dark .hint button.small.link{background:none}
+.h2row .btns{justify-content:flex-start}
+.rhelp .elist+.hint{margin-top:10px}.wchart+.hint{margin-bottom:8px}
+.fsum span{overflow-wrap:anywhere}
+.akc.cut{align-items:stretch;padding:0;gap:0;border-bottom:1px solid var(--line)}
+@media (max-width:430px){.btns button.small{padding:9px 12px;font-size:.92rem}.chips .chipb{padding:7px 12px}}
+.erow small b{display:inline}
+.chk input,.wfs input[type=radio]{flex:none}
+#ts-out .hint+*{margin-top:10px}
+/* mittlere Fensterbreite (Tablet, kleines Browserfenster): Reiter und Kacheln in zwei Reihen, damit kein Text abgeschnitten wird */
+@media (min-width:560px) and (max-width:1379px){.itabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:900px){.areas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:350px){.tiles3 span,.tiles3>button span{font-size:.64rem;letter-spacing:0}.tiles3 b{font-size:.92rem}.tiles3 div,.tiles3>button{padding:10px}.itabs button{font-size:.8rem;gap:6px;padding:7px}}
