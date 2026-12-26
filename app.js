@@ -3436,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.51.0';
+const APP_VER='1.51.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -4042,16 +4042,24 @@ function fxYear(pid,ym){ym=ym||RH_CM();const U=rentedAt(pid,ym);return (S.fixcos
 const whoPer=l=>+l.perYear===12||!l.perYear?'monatlich':+l.perYear===1?'jährlich':+l.perYear===4?'vierteljährlich':l.perYear+'× im Jahr';
 function whoFixRows(pid){const cm=RH_CM();return fxVirt(pid,'9999-12').map(v=>'<button class="erow ebtn" data-act="whoEdit" data-id="'+v.u.id+'" data-w="'+v.l.id+'"><span><b>'+esc(v.l.what)+'</b><small>'+eur(v.amount)+' '+whoPer(v.l)+(whoFm(v.l)>cm?' · ab '+mfmt(whoFm(v.l)):'')+' · nur '+esc(v.u.name)+'</small></span><span class="num">'+eur(Math.round(v.amount*v.perYear))+'<small class="pyr"> im Jahr</small> ›</span></button>').join('')}
 
+/* 1.51.1: Reparaturen, die der Mieter trägt. Grenze steht im Zusatz („bis 200 € pro Reparatur“).
+   0 = keine Absprache, Infinity = alle. „Kleine Reparaturen“ ohne Betrag ändert nichts, weil die Grenze fehlt */
+const REPA_RE=/reparatur|poprav|repair/;
+function repLimOf(l){if(!l||l.by==='ich'||!REPA_RE.test(whoKey(l)))return 0;const m=/(\d[\d.,]*)\s*(?:€|eur)/i.exec(l.note||'')||/(\d[\d.,]*)\s*(?:€|eur)/i.exec(l.what||''),v=m?hrNum(m[1]):NaN;return v>0?v:/klein|sitn|small|minor/.test(whoKey(l))?0:Infinity}
+const repLim=(u,ym)=>u?Math.max(0,...whoAt(u,ym).map(repLimOf)):0;
+/* Reparaturen der letzten 12 Monate, die nach der Absprache im Monat ym du bezahlst, nach Versicherung */
+function repMine(L,ym){const from=addMonth(RH_CM(),-11);return L.filter(x=>(x.date||'').slice(0,7)>=from&&!((+x.amount||0)<=repLim(unitOf(x.unitId),ym)+0.005)).reduce((s,x)=>s+(+x.amount||0)-(+x.ins||0),0)/12}
+
 /* Rechnung für einen bestimmten Monat: Miete, Pauschale, Fixkosten und „Wer zahlt was?“ in genau diesem Monat */
 nettoCalc=function(pids,ym){ym=ym||RH_CM();const tr=S.taxRate||{base:.7,rate:.12},rows=[],mo=f=>f.amount*f.perYear/12;
   pids.forEach(pid=>{const U=rentedAt(pid,ym);if(!U.length)return;const FA=(S.fixcosts||[]).filter(f=>f.propertyId===pid&&fxOn(f,ym)),dir=f=>f.unitId&&U.some(u=>u.id===f.unitId),V=fxVirt(pid,ym);
     U.forEach(u=>{const rent=rentAt(u,ym),nk=nkAt(u,ym),own=FA.filter(f=>f.unitId===u.id&&!whoCover(u,f.id,ym)),sh=FA.filter(f=>!dir(f)&&!whoCover(u,f.id,ym)),vi=V.filter(v=>v.u.id===u.id);
       const fd=own.reduce((s,f)=>s+mo(f),0)+vi.reduce((s,v)=>s+v.amount*v.perYear/12,0),fs=sh.reduce((s,f)=>s+mo(f),0)/U.length,fx=fd+fs,b=rent+nk,tx=rent*tr.base*tr.rate,pf=+u.puffer||0;
-      rows.push({u,pid,rent,nk,b,fx,fd,fs,nU:U.length,tx,pf,n:b-fx-tx-pf,names:own.map(f=>f.title).concat(vi.map(v=>v.l.what)),gone:FA.filter(f=>(f.unitId===u.id||!dir(f))&&whoCover(u,f.id,ym)).map(f=>f.title)})})});
-  const T=k=>rows.reduce((s,r)=>s+r[k],0),from=addMonth(RH_CM(),-11);const rep=(S.repairs||[]).filter(r=>pids.includes(r.propertyId)&&(r.date||'').slice(0,7)>=from).reduce((s,r)=>s+(+r.amount||0)-(+r.ins||0),0)/12;
+      rows.push({u,pid,rent,nk,b,fx,fd,fs,nU:U.length,tx,pf,n:b-fx-tx-pf,names:own.map(f=>f.title).concat(vi.map(v=>v.l.what)),gone:whoAt(u,ym).filter(l=>l.by!=='ich'&&l.fx).map(l=>(S.fixcosts||[]).find(f=>f.id===l.fx)).filter(Boolean).map(f=>f.title)})})});
+  const T=k=>rows.reduce((s,r)=>s+r[k],0),rep=repMine((S.repairs||[]).filter(r=>pids.includes(r.propertyId)),ym);
   return {rows,tr,b:T('b'),fx:T('fx'),tx:T('tx'),pf:T('pf'),n:T('n'),rep}};
 /* Monate, ab denen sich an der Rechnung dieser Einheit etwas ändert */
-function moneySteps(u){const cm=RH_CM(),M=new Set();rentRows(u).forEach(r=>M.add(r.from));(u.who||[]).forEach(l=>{if(l.fx||(l.by==='ich'&&+l.amount>0))M.add(whoFm(l))});
+function moneySteps(u){const cm=RH_CM(),M=new Set();rentRows(u).forEach(r=>M.add(r.from));(u.who||[]).forEach(l=>{if(l.fx||(l.by==='ich'&&+l.amount>0))M.add(whoFm(l));else if(repLimOf(l)>0)M.add(whoFm(l))});
   (S.fixcosts||[]).filter(f=>f.propertyId===u.propertyId&&(!f.unitId||f.unitId===u.id)).forEach(f=>{if(f.from)M.add(f.from);if(f.to)M.add(addMonth(f.to,1))});
   return [cm].concat([...M].filter(m=>m&&m>cm&&(!u.end||m<=u.end)).sort())}
 var MONEY_YM={};
@@ -4059,16 +4067,16 @@ unitMoney=function(u){const C=moneySteps(u).map(ym=>({ym,c:nettoCalc([u.property
   const cur=C.find(x=>x.ym===MONEY_YM[u.id])||C[0],r=cur.r,c=cur.c,later=cur.ym>cm;
   const pc=v=>String(Math.round(v*1000)/10).replace('.',',')+' %',m=v=>(v>0.004?'− ':'')+eur(Math.round(v*100)/100);
   const line=(t,v,cl,act)=>(act?'<button class="kv kvb'+(cl?' '+cl:'')+'" data-act="'+act+'" data-id="'+u.propertyId+'">':'<div class="kv'+(cl?' '+cl:'')+'">')+'<span>'+t+'</span><b class="num">'+v+'</b>'+(act?'</button>':'</div>');
-  const from=addMonth(cm,-11),rep=(S.repairs||[]).filter(x=>x.unitId===u.id&&(x.date||'').slice(0,7)>=from).reduce((s,x)=>s+(+x.amount||0)-(+x.ins||0),0)/12;
+  const RL=(S.repairs||[]).filter(x=>x.unitId===u.id),rep=repMine(RL,cur.ym),lim=repLim(u,cur.ym);
   const fxs=r.names.map(esc).concat(r.fs>0.005?[r.nU>1?'Anteil 1/'+r.nU+' der übrigen':'übrige Fixkosten']:[]).join(', ');
-  const tabs=C.length>1?'<div class="mstep" role="tablist">'+C.map(x=>'<button role="tab" data-act="moneyYm" data-id="'+u.id+'" data-v="'+x.ym+'"'+(x===cur?' class="on" aria-selected="true"':'')+'><span>'+(x.ym===cm?'Jetzt':'Ab '+mfmt(x.ym))+'</span><b class="num">'+eur(Math.round(x.r.n-rep))+'</b></button>').join('')+'</div>':'';
+  const tabs=C.length>1?'<div class="mstep" role="tablist">'+C.map(x=>'<button role="tab" data-act="moneyYm" data-id="'+u.id+'" data-v="'+x.ym+'"'+(x===cur?' class="on" aria-selected="true"':'')+'><span>'+(x.ym===cm?'Jetzt':'Ab '+mfmt(x.ym))+'</span><b class="num">'+eur(Math.round(x.r.n-repMine(RL,x.ym)))+'</b></button>').join('')+'</div>':'';
   return '<div class="h2row" style="margin-top:10px"><h3>Was übrig bleibt</h3></div>'+tabs+'<div class="kvs unet">'
     +line('Miete',eur(r.rent))+(r.nk>0?line('Nebenkosten-Pauschale',eur(r.nk)):'')
     +line('Fixe Režije'+(fxs?'<small>'+fxs+'</small>':'')+(r.gone.length?'<small class="pos">Zahlt der Mieter: '+r.gone.map(esc).join(', ')+'</small>':''),m(r.fx),'','fixGo')
     +line('Porez '+pc(c.tr.rate)+' von '+pc(c.tr.base)+' der Miete',m(r.tx),'','taxDlg')
     +line('Rücklage',r.pf?m(r.pf):'–')
     +line('Gewinn im Monat',eur(Math.round(r.n*100)/100),'tot')
-    +line('Ø Reparaturen im Monat<small>letzte 12 Monate, nach Versicherung</small>',rep?m(rep):'–')
+    +line('Ø Reparaturen im Monat<small>letzte 12 Monate, nach Versicherung</small>'+(lim>0?'<small class="pos">'+(lim===Infinity?'Zahlt der Mieter':'Zahlt der Mieter: bis '+eur(lim)+' pro Reparatur')+'</small>':''),rep?m(rep):'–')
     +line('Nach Reparaturen',eur(Math.round((r.n-rep)*100)/100),'tot')
     +line('Im Jahr',eur(Math.round((r.n-rep)*12)))+'</div>'
     +(r.nk>0&&r.fx<r.nk-0.5?'<div class="tip"><p>In der Pauschale von <span class="num">'+eur(r.nk)+'</span> stecken Kosten, die du davon bezahlst, zum Beispiel Wasser. Eingetragen sind bisher <span class="num">'+eur(Math.round(r.fx*100)/100)+'</span> im Monat. Trag den Rest unter „Wer zahlt was?“ mit „Ich zahle“ ein, sonst ist der Gewinn zu hoch.</p></div>':'')};
@@ -4110,7 +4118,7 @@ function whoPrev(){const b=$('#modal [data-act="whoSave"]'),u=b&&unitOf(b.datase
   if(!whoDlg.hand){const g=whoFx(u,v.what);if(g!==v.fx){$('#f-wfx').value=g;v=whoIn()}}
   $('#f-wxl').textContent=v.by==='ich'?'Steht das schon bei deinen Fixkosten?':'Was fällt dafür bei deinen Fixkosten weg?';$('#f-wa').hidden=v.by!=='ich'||!!v.fx;
   const f=(S.fixcosts||[]).find(x=>x.id===v.fx),w=v.from?'Ab '+mfmt(v.from.slice(0,7)):'Ab sofort',am=x=>'<b class="num">'+eur(Math.round(x.amount*x.perYear/12*100)/100)+'</b>';
-  let h='';if(v.what){if(v.by!=='ich')h=f?'<p>'+w+' fällt bei dir weg</p>'+am(f)+'<p>im Monat</p>':'<p>Nur zur Übersicht. An deiner Rechnung ändert sich nichts.</p>';else h=f?'<p>Zählt schon über deine Fixkosten, also nicht doppelt.</p>':v.amount>0?'<p>'+w+' zählt als deine Ausgabe</p>'+am(v)+'<p>im Monat</p>':'<p>Ohne Betrag nur zur Übersicht.</p>'}
+  let h='';if(v.what){if(v.by!=='ich')h=f?'<p>'+w+' fällt bei dir weg</p>'+am(f)+'<p>im Monat</p>':REPA_RE.test(cNrm(v.what))?(()=>{const q=repLimOf(v);return q===Infinity?'<p>'+w+' zählen Reparaturen nicht mehr bei dir.</p>':q>0?'<p>'+w+' zählen Reparaturen nicht mehr bei dir, bis</p><b class="num">'+eur(q)+'</b><p>pro Reparatur. Teurere zählen ganz bei dir.</p>':'<p>Trag bei „Zusatz“ die Grenze ein, zum Beispiel „bis 200 €“. Ohne Betrag ändert sich an deiner Rechnung nichts.</p>'})():'<p>Nur zur Übersicht. An deiner Rechnung ändert sich nichts.</p>';else h=f?'<p>Zählt schon über deine Fixkosten, also nicht doppelt.</p>':v.amount>0?'<p>'+w+' zählt als deine Ausgabe</p>'+am(v)+'<p>im Monat</p>':'<p>Ohne Betrag nur zur Übersicht.</p>'}
   el.hidden=!h;el.innerHTML=h}
 document.addEventListener('input',e=>{const t=e.target;if(!t||!$('#wsum'))return;if(t.id==='f-wfx')whoDlg.hand=true;if(/^f-w/.test(t.id)||t.name==='wby')whoPrev()});
 /* Vorschläge aus dem Vertrag */
@@ -4155,3 +4163,4 @@ I18N.push(['Wer zahlt was?','Who pays what?','Tko što plaća?'],['Mieter selbst
  ['Wer zahlt was? Laut Vertrag','Who pays what? As per contract','Tko što plaća? Prema ugovoru'],['Haken weg bei allem, was nicht stimmt.','Untick anything that is wrong.','Makni kvačicu gdje nije točno.'],['Aus dem Vertrag gelesen','Read from the contract','Pročitano iz ugovora'],['Übernehmen','Apply','Preuzmi'],['Vertrag wird gelesen …','Reading contract …','Čitam ugovor …'],
  ['Bitte eintragen, um welche Kosten es geht.','Please enter which cost this is.','Upiši o kojem se trošku radi.'],['Betrag ist keine gültige Zahl.','Amount is not a valid number.','Iznos nije valjan broj.'],['Der Vertrag konnte nicht gelesen werden.','The contract could not be read.','Ugovor se nije mogao pročitati.'],['Im Vertrag wurde nichts Neues gefunden. Du kannst es mit „+ Eintragen“ selbst anlegen.','Nothing new was found in the contract. You can add it yourself with “+ Add”.','U ugovoru nije pronađeno ništa novo. Možeš sam upisati s „+ Upiši”.']);
 I18N.push(['Ab {n}','From {n}','Od {n}'],['nach Verbrauch','by consumption','po potrošnji'],['Kleine Reparaturen','Small repairs','Sitni popravci'],['Kleine Reparaturen: Mieter selbst','Small repairs: tenant directly','Sitni popravci: najmoprimac sam'],['bis {n} pro Reparatur','up to {n} per repair','do {n} po popravku'],['übrige Fixkosten','other fixed costs','ostali fiksni troškovi'],['im Jahr','per year','godišnje'],['Fixe Režije','Fixed costs','Fiksne režije'],['zahlt der Mieter','paid by tenant','plaća najmoprimac'],['ab {n}/{n} zahlt der Mieter','from {n}/{n} paid by tenant','od {n}/{n} plaća najmoprimac'],['In der Pauschale von','The flat rate of','U paušalu od'],['stecken Kosten, die du davon bezahlst, zum Beispiel Wasser. Eingetragen sind bisher','includes costs you pay from it, for example water. Entered so far:','su troškovi koje ti iz toga plaćaš, na primjer voda. Dosad upisano:'],['im Monat. Trag den Rest unter „Wer zahlt was?“ mit „Ich zahle“ ein, sonst ist der Gewinn zu hoch.','per month. Add the rest under “Who pays what?” with “I pay”, otherwise the profit is too high.','mjesečno. Ostatak upiši pod „Tko što plaća?” s „Ja plaćam”, inače je dobit previsoka.']);
+I18N.push(['Zahlt der Mieter: bis {n} pro Reparatur','Paid by tenant: up to {n} per repair','Plaća najmoprimac: do {n} po popravku'],['Zahlt der Mieter','Paid by tenant','Plaća najmoprimac'],['Ab {n}/{n} zählen Reparaturen nicht mehr bei dir, bis','From {n}/{n} repairs no longer count for you, up to','Od {n}/{n} popravci se više ne računaju tebi, do'],['pro Reparatur. Teurere zählen ganz bei dir.','per repair. More expensive ones count fully for you.','po popravku. Skuplji se u cijelosti računaju tebi.'],['Trag bei „Zusatz“ die Grenze ein, zum Beispiel „bis 200 €“. Ohne Betrag ändert sich an deiner Rechnung nichts.','Enter the limit under “Note”, for example “up to 200 €”. Without an amount your calculation does not change.','Pod „Dodatak” upiši granicu, na primjer „do 200 €”. Bez iznosa se tvoj izračun ne mijenja.']);
