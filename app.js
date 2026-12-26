@@ -3436,7 +3436,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.49.0';
+const APP_VER='1.49.1';
 {const _vm=vMehr;vMehr=function(){return _vm.apply(this,arguments)+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
@@ -3929,3 +3929,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="nwGo"
     if(n>0&&n<=20)S.txs.filter(t=>t.src==='bank'&&t.ebid).slice(-n).forEach(t=>{t.nw=Date.now()});save();render()}NW_RDY=true;nwSeen()}catch(e){}return _b.apply(this,arguments)}}
 I18N.push(['Neuer Umsatz','New transaction','Nova transakcija'],['{n} neue Umsätze','{n} new transactions','{n} novih transakcija'],['1 neuer Umsatz von der Bank.','1 new transaction from the bank.','1 nova transakcija iz banke.'],['{n} neue Umsätze von der Bank.','{n} new transactions from the bank.','{n} novih transakcija iz banke.'],
  ['Ansehen','View','Pogledaj'],['vorgemerkt','scheduled','najavljeno'],['{n} neu','{n} new','{n} novo']);
+
+/* ===== 1.49.1: Verlängert ein Vertrag oder Aneks die Miete, darf das alte „Mietende“ nicht stehen bleiben (Schild „endet“) ===== */
+/* Eine eingetragene Kündigung bleibt unangetastet */
+function endLift(u,end){if(!u||!u.end||u.cancel||!end||end.slice(0,7)<=u.end)return false;u.end='';return true}
+{const _ca=ctrApply;ctrApply=function(unitId){const p=docPick.pending,o=p&&p.ctr,u=unitOf(unitId),n=_ca.apply(this,arguments);try{if(u&&o&&o.end&&(!o.tenant||!u.tenant||sameTenant(u.tenant,o.tenant)))endLift(u,o.end)}catch(e){}return n}}
+/* einmalig für schon hochgeladene Verträge, erst nach dem Abgleich mit den anderen Geräten */
+{const _b=bankAfterBoot;bankAfterBoot=function(){try{if(S&&S.settings&&!S.settings.end1491){S.settings.end1491=1;const L=S.units.filter(u=>u.contractEnd&&(S.docs||[]).some(d=>d.unitId===u.id&&d.ce&&d.ce===u.contractEnd)&&endLift(u,u.contractEnd));
+    save();if(L.length){render();setTimeout(()=>toast(L.map(u=>unitLabel(u)).join(', ')+': Vertrag läuft weiter bis '+dfmt(L[0].contractEnd)+'.'),1500)}}}catch(e){}return _b.apply(this,arguments)}}
