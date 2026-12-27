@@ -2144,9 +2144,11 @@ function einrichten() {
 
 function pruefen() {
   var lab = GmailApp.getUserLabelByName("djc") || GmailApp.createLabel("djc");
-  GmailApp.search(SUCHE, 0, 20).forEach(function (th) {
-    var ok = true;
-    th.getMessages().forEach(function (m) {
+  var P = PropertiesService.getScriptProperties(), gelesen = (P.getProperty("gelesen") || "").split(",").filter(Boolean);
+  GmailApp.search(SUCHE, 0, 40).forEach(function (th) {
+    var ok = true, alle = th.getMessages(), letzte = alle[alle.length - 1].getId();
+    if (gelesen.indexOf(letzte) >= 0) return;
+    alle.forEach(function (m) {
       var files = m.getAttachments().filter(function (a) {
         return /^(application\/pdf|image\/(jpeg|png))$/i.test(a.getContentType()) && a.getSize() < 6000000;
       }).slice(0, 5).map(function (a) {
@@ -2157,10 +2159,18 @@ function pruefen() {
         payload: JSON.stringify({ id: m.getId(), from: m.getFrom(), subject: m.getSubject(), date: m.getDate().toISOString(), text: m.getPlainBody().slice(0, 3000), files: files }) });
       if (r.getResponseCode() !== 200) ok = false;
     });
-    if (ok) th.addLabel(lab);
+    if (!ok) return;
+    // echte Rechnung: ins Label djc und aus dem Posteingang; alles andere bleibt, wo es ist
+    if (istRechnung(alle)) { th.addLabel(lab); th.moveToArchive(); }
+    else { gelesen.push(letzte); P.setProperty("gelesen", gelesen.slice(-200).join(",")); }
   });
   try { ablage(); } catch (e) { console.log("Ablage: " + e); }
   try { einsortieren(); } catch (e) { console.log("Eigene Rechnungen: " + e); }
+}
+
+// einzelne Mail (kein Schriftwechsel), im Betreff steht Rechnung, Račun, Invoice …
+function istRechnung(alle) {
+  return alle.length === 1 && !/^\s*(re|aw|fwd?|wg)\s*:/i.test(alle[0].getSubject()) && /(^|[^a-zäöüß])(rechnung|online-?rechnung|mobilfunkrechnung|stromrechnung|e-?rechnung|ra[cč]un|e-?ra[cč]un|faktura|invoice|uplatnica)(?![a-zäöüß])/i.test(alle[0].getSubject());
 }
 
 // ---------- Ablage: was die App zur Firma zählt, in den Monat der Zahlung ----------
@@ -3744,7 +3754,7 @@ async function ctrSortOld(){const plan=[],st={seen:0,scan:0,noName:0,err:0,cur:0
 {const _r=render;render=function(){try{if(S&&S.settings&&!S.settings.mig1360&&(S.docs||[]).length&&!locked&&!authOpen){S.settings.mig1360=1;save();setTimeout(()=>ctrSortOld().catch(()=>{}),4000)}}catch(e){}return _r.apply(this,arguments)}}
 I18N.push(['Alter Vertrag erkannt','Old contract detected','Prepoznat stari ugovor']);
 /* ===== 1.36.1: Version unter „Mehr“ sichtbar, alte Verträge per Knopf einsortieren ===== */
-const APP_VER='1.54.2';
+const APP_VER='1.54.3';
 {const _vm=vMehr;vMehr=function(){const h=_vm.apply(this,arguments);return mehrSub()?h:h+'<p class="hint" style="text-align:center;margin:18px 0 8px">Version '+APP_VER+' · <button class="lnk" data-act="appReload">Neu laden</button></p>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="appReload"],[data-act="ctrSort"]');if(!b)return;
   if(b.dataset.act==='appReload'){(async()=>{try{const R=await navigator.serviceWorker.getRegistrations();for(const r of R)await r.update()}catch(x){}location.reload()})()}
