@@ -830,3 +830,9 @@ span.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-lef
 @media (min-width:560px) and (max-width:1379px){.itabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:900px){.areas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:350px){.tiles3 span,.tiles3>button span{font-size:.64rem;letter-spacing:0}.tiles3 b{font-size:.92rem}.tiles3 div,.tiles3>button{padding:10px}.itabs button{font-size:.8rem;gap:6px;padding:7px}}
+/* Objekt-Infos in der Objekt-Akte */
+.pinfo{display:flex;flex-direction:column;align-items:stretch;width:100%;padding:4px 0;margin:0 0 14px;text-align:left;font-weight:400;border-radius:14px;border:1px solid var(--line);background:rgba(8,10,32,.28);color:var(--ink);white-space:normal}
+html.dark button.pinfo{background:#0f1218}
+.pinfo .pih{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
+.pinfo .kv{border-bottom:0;border-top:1px solid var(--line);align-items:baseline}.pinfo .kv>span{min-width:0;overflow-wrap:anywhere}.pinfo .kv small{display:block;color:var(--muted)}.pinfo .kv>b,.pinfo .pmiss{flex:none}
+.pinfo .pmiss{font-style:normal;color:var(--muted)}
