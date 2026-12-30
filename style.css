@@ -680,13 +680,6 @@ button.freeb,html.dark button.freeb{display:flex;align-items:baseline;gap:8px;al
 .nwt{display:inline-block;background:#9fe0c4;color:#0b2a1c;font-size:.78rem;font-weight:700;line-height:1;padding:4px 7px;border-radius:7px;vertical-align:1px;margin-right:3px}
 .nwl{font-weight:600;color:var(--ink)}
 .mrow .nwem{color:#9fe0c4}
-.toast.tap{padding:0;width:min(92vw,430px)}
-.toast.tap button,html.dark .toast.tap button{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:52px;padding:10px 16px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.toast .nwx{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
-.toast .nwx small{font-weight:500;opacity:.75;color:inherit}
-.toast .nwx b{color:inherit;white-space:nowrap}
-.toast .nwgo{flex:none;text-decoration:underline;text-underline-offset:3px}
-
 /* 1.49.2 Dokument ansehen und drucken */
 body.dv{overflow:hidden}
 #docv{position:fixed;inset:0;z-index:28;background:#0a0c11;color:#eef0f6;display:flex;flex-direction:column;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -862,3 +855,52 @@ html.dark .wsum{background:#0f1218}
 button.wtop,html.dark button.wtop{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:0;margin:0;background:none;border:0;border-radius:8px;text-align:left;font:inherit;font-weight:400;color:inherit;min-height:44px;white-space:normal}
 .wtop .h2row b{font-weight:700;overflow-wrap:anywhere}.wtop small{overflow-wrap:anywhere}
 small.wv{white-space:normal;color:var(--ink)}
+/* 1.57.0 Fenster „Das ist neu“ */
+.mbox.neubox{width:min(480px,calc(100% - 20px));margin:auto;padding:0;gap:0;border-radius:26px;max-height:min(88vh,780px);border:1px solid rgba(255,255,255,.2);background:radial-gradient(130% 230px at 50% 0,rgba(159,224,196,.2),transparent 75%),linear-gradient(168deg,#28366a,#372e68 58%,#53335f);box-shadow:0 30px 90px rgba(3,4,18,.7)}
+.neubox.pop{animation:neupop .28s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes neupop{from{opacity:0;scale:.94;translate:0 14px}to{opacity:1;scale:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){.neubox.pop{animation:none}}
+.nhd{display:flex;align-items:center;gap:14px;padding:20px 18px 14px}
+.nhd>div{flex:1;min-width:0}.nhd h3{font-family:var(--display);font-size:1.5rem;line-height:1.15;letter-spacing:-.01em}.nhd small{color:#cfd0ec;font-size:.95rem}
+.nhi{flex:none;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(140deg,#b7f0d8,#8cc9f2);color:#14243f}
+.nhi svg{width:26px;height:26px;fill:currentColor;stroke:none}
+.nli{display:flex;flex-direction:column;gap:9px;padding:0 14px 12px}
+.ngh{display:flex;align-items:center;gap:8px;margin:10px 4px 1px;font-size:.95rem;font-weight:700;flex-wrap:wrap}
+.ngh:first-child{margin-top:0}
+.ngh i{width:9px;height:9px;border-radius:50%;background:#9fe0c4}.s-open i{background:#ffc768}.s-bill i{background:#ffb08a}.s-late i{background:#9cc2ff}
+.ngh small{font-weight:500;color:#c3c4e4;flex-basis:100%;margin:-6px 0 0 17px}
+.nrow{display:grid;grid-template-columns:38px minmax(0,1fr) auto 44px;column-gap:11px;row-gap:9px;align-items:center;padding:11px 10px 11px 12px;border-radius:18px;background:rgba(9,11,34,.38);border:1px solid rgba(255,255,255,.1);transition:background .2s,border-color .2s}
+.nrow.todo{border-color:rgba(255,199,104,.5)}
+.nrow.ok{background:rgba(159,224,196,.1);border-color:rgba(159,224,196,.34)}
+.nrow.ok .ntt,.nrow.ok .nam{opacity:.78}
+.nic{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.1);color:#d7d8f2}
+.nic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.n-in{background:rgba(126,224,168,.18);color:#8fe9b8}.n-out{background:rgba(255,154,163,.18);color:#ffb0b7}.n-bill{background:rgba(255,186,120,.2);color:#ffc68f}
+.n-star{background:linear-gradient(140deg,#b7f0d8,#8cc9f2);color:#14243f}.n-star svg{fill:currentColor;stroke:none}
+button.ntt,html.dark button.ntt{display:flex;flex-direction:column;gap:1px;align-items:flex-start;min-width:0;min-height:44px;justify-content:center;padding:0;margin:0;background:none;border:0;border-radius:6px;text-align:left;font:inherit;font-weight:400;color:var(--ink);white-space:normal;overflow:hidden}
+.ntt b{font-weight:650;line-height:1.25;overflow-wrap:anywhere}.ntt small{color:#c3c4e4;font-size:.86rem;line-height:1.3}.ntt small.neg{color:var(--bad)}
+.ntt .npu{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.nam{font-weight:700;font-size:1.02rem}
+button.nok,html.dark button.nok{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:none;border:0}
+.nok svg{box-sizing:border-box;width:32px;height:32px;padding:5px;border-radius:50%;border:2px solid rgba(255,255,255,.42);fill:none;stroke:rgba(255,255,255,.5);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;transition:background .15s,border-color .15s}
+@media (hover:hover){.nok:not(.on):hover svg{border-color:#9fe0c4;stroke:#9fe0c4}}
+.nok.on svg{background:#9fe0c4;border-color:#9fe0c4;stroke:#10291f}
+.nsel,.nbt,.nst,.nchip{grid-column:1/-1}
+.nsel{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;padding-right:2px}
+.nsel select,html.dark .nsel select{appearance:none;-webkit-appearance:none;min-height:42px;padding:8px 34px 8px 15px;border-radius:99px;font-size:.95rem;text-overflow:ellipsis;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23d7d8f2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 14px center/11px}
+.nsel select option,.nsel select optgroup{background:#262b52;color:#f3f1fb}
+.nrow.todo .nsel select:first-child{border-color:#ffc768;background-color:rgba(255,199,104,.18);color:#ffe3b0;font-weight:600}
+.nbt{display:flex;flex-wrap:wrap;gap:8px}.nbt button.small{flex:1 0 auto;white-space:nowrap;min-height:40px;padding:8px 9px;font-size:.88rem;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+.nst{font-size:.88rem;color:#c3c4e4}.nst.pos{color:#9fe0c4}.nst.warn{color:#ffd58f}
+button.nchip,html.dark button.nchip{justify-self:start;min-height:38px;padding:7px 13px;font-size:.9rem;border-color:rgba(255,199,104,.55);background:rgba(255,199,104,.14);color:#ffe3b0}
+.nft{position:sticky;bottom:0;z-index:1;display:flex;gap:10px;padding:24px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(76,49,95,0),#4a315f 25%)}
+.nft button{flex:1;min-height:48px;font-size:1.02rem}
+button.nnot,html.dark button.nnot{width:100%;gap:12px;border:1px solid rgba(159,224,196,.4);background:rgba(159,224,196,.14);color:#c9f3e1;border-radius:14px;min-height:48px;text-align:left;font-weight:600}
+.nnot>span:last-child{flex:none}
+.toast.tap{display:flex;align-items:center;padding:0;width:min(94vw,460px);max-width:none;border-radius:20px;overflow:hidden}
+.toast.tap[hidden]{display:none}
+.toast.tap button,html.dark .toast.tap button{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:64px;padding:11px 4px 11px 13px;background:none;border:0;border-radius:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.toast.tap button.nbx,html.dark .toast.tap button.nbx{flex:none;width:46px;justify-content:center;padding:0;font-size:1.35rem;color:#d7d8f2}
+.nwx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.nwx b>span{white-space:nowrap}.nwx small{display:flex;flex-direction:column;color:#d7d8f2;font-weight:500}.nwx small>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nwgo{flex:none;padding:8px 14px;border-radius:99px;background:#f3f1fb;color:#1b1f3a;font-weight:700;font-size:.95rem}
+@media (max-width:379px){.nrow{grid-template-columns:34px minmax(0,1fr) auto 40px;column-gap:8px;padding:10px 6px 10px 10px}.nic{width:34px;height:34px}.nam{font-size:.96rem}}
