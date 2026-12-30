@@ -836,3 +836,29 @@ html.dark button.pinfo{background:#0f1218}
 .pinfo .pih{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px}
 .pinfo .kv{border-bottom:0;border-top:1px solid var(--line);align-items:baseline}.pinfo .kv>span{min-width:0;overflow-wrap:anywhere}.pinfo .kv small{display:block;color:var(--muted)}.pinfo .kv>b,.pinfo .pmiss{flex:none}
 .pinfo .pmiss{font-style:normal;color:var(--muted)}
+/* 1.56.0 Meldungen in den Farben der App */
+.toast{width:max-content;max-width:min(92vw,460px);box-sizing:border-box;padding:13px 18px;border-radius:16px;border:1px solid rgba(255,255,255,.22);background:linear-gradient(135deg,#34427f,#583d7d);color:#f3f1fb;box-shadow:0 14px 38px rgba(5,6,25,.6);animation:toin .22s ease-out}
+html.dark .toast{background:linear-gradient(135deg,#1f2a3f,#252f47);border-color:#3d4a66;color:#eef0f6}
+.toast:not(.tap)::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#9fe0c4;margin-right:10px;vertical-align:1px}
+.toast.warn:not(.tap)::before{background:var(--warn)}
+@keyframes toin{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+/* 1.56.0 Wunsch: welche Konten zählen, was ist verfügbar */
+.wacc[hidden]{display:none}
+.mbox .wacc .mgr{align-items:center}
+.wacc .mgr input{margin-top:0;accent-color:#9fe0c4}
+.wacc .mgr .it{flex:1}
+.wacc .mgr>b{flex:none;font-weight:600;color:var(--ink);font-size:1rem}
+.wacc .mgr:first-of-type{margin-bottom:2px;border:1px solid rgba(159,224,196,.35)}
+.wsum{display:flex;flex-direction:column;border-radius:16px;border:1px solid var(--line);background:rgba(8,10,32,.28);flex-shrink:0;padding:4px 0 12px}
+html.dark .wsum{background:#0f1218}
+.wsum .kv{align-items:baseline}.wsum .kv>span{color:var(--muted)}.wsum .kv>b{font-size:1.1rem;white-space:nowrap}
+.wsum .wbar.big{margin:12px 14px 4px}
+.wsum .hint{margin:10px 14px 0}.wsum .kv+.hint{margin:0;padding:0 14px 10px}
+.wsum .wl{display:flex;flex-direction:column;gap:1px;padding:8px 14px 0}.wsum .wl b{font-size:1.12rem}
+.wsum .wr{padding:10px 14px 0;color:var(--muted)}.wsum .wr .num{color:inherit}
+.wlist{display:flex;flex-direction:column;gap:12px}
+.wlist .wrow.dragging{opacity:.75}
+button.wtop,html.dark button.wtop{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:0;margin:0;background:none;border:0;border-radius:8px;text-align:left;font:inherit;font-weight:400;color:inherit;min-height:44px;white-space:normal}
+.wtop .h2row b{font-weight:700;overflow-wrap:anywhere}.wtop small{overflow-wrap:anywhere}
+small.wv{white-space:normal;color:var(--ink)}
